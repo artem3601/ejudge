@@ -1,0 +1,359 @@
+<%
+%><%@include "unpriv_includes.csp"
+%><%
+#include "ejudge/fileutl.h"
+#include "ejudge/archive_paths.h"
+#include "ejudge/team_extra.h"
+#include "ejudge/ej_uuid.h"
+#include "ejudge/xuser_plugin.h"
+
+int
+ns_unpriv_parse_run_id(
+        FILE *fout,
+        struct http_request_info *phr,
+        const struct contest_desc *cnts,
+        struct contest_extra *extra,
+        int *p_run_id,
+        struct run_entry *pe);
+
+%><%@set ac_prefix = "NEW_SRV_ACTION_"
+%><%@set getter_name = "csp_get_unpriv_source_page"
+%><%@page csp_view_unpriv_source_page(PageInterface *ps, FILE *log_f, FILE *out_f, struct http_request_info *phr)
+%><%@include "unpriv_stdvars.csp"
+%><%
+  const struct section_problem_data *prob;
+  const struct section_language_data *lang = NULL;
+  int run_id;
+  char *rep_text = 0;
+  struct run_entry re;
+  unsigned char title[1024];
+  int clar_id = -1;
+  struct full_clar_entry_vector fcev = {};
+  int i;
+  int src_flags;
+  char *run_text = 0;
+  size_t run_size = 0;
+  path_t src_path;
+  int view_enabled = 1;
+  const unsigned char *language_type = "unknown";
+  int page_enabled = 0;
+  struct virtual_end_info_s *vend_info = NULL;
+  int summoned_count = 0;
+  unsigned char *vcs_url = NULL;
+  struct run_review review = {};
+  struct md_content md_review = {};
+  unsigned char compare_source_url[1024], compare_status_url[1024];
+
+  start_time = run_get_start_time(cs->runlog_state);
+  stop_time = run_get_stop_time(cs->runlog_state, phr->user_id, cs->current_time);
+  if (global->is_virtual) {
+    start_time = run_get_virtual_start_time(cs->runlog_state, phr->user_id);
+    stop_time = run_get_virtual_stop_time(cs->runlog_state, phr->user_id, cs->current_time);
+    if (stop_time > 0 && cs->current_time >= stop_time && global->virtual_end_info)
+      vend_info = global->virtual_end_info;
+  }
+
+  if (ns_unpriv_parse_run_id(out_f, phr, cnts, extra, &run_id, &re) < 0)
+    goto cleanup;
+  if (re.prob_id <= 0 || re.prob_id > cs->max_prob || !(prob = cs->probs[re.prob_id])) {
+    FAIL(NEW_SRV_ERR_INV_PROB_ID);
+  }
+  if (cs->clients_suspended) {
+    FAIL(NEW_SRV_ERR_CLIENTS_SUSPENDED);
+  }
+
+  if (re.user_id != phr->user_id) {
+    FAIL(NEW_SRV_ERR_PERMISSION_DENIED);
+  }
+
+  if (cs->online_view_source > 0) page_enabled = 1;
+  if (global->team_enable_src_view > 0) page_enabled = 1;
+  if (vend_info && vend_info->source_mode > 0) page_enabled = 1;
+  if (!page_enabled) {
+    FAIL(NEW_SRV_ERR_SOURCE_VIEW_DISABLED);
+  }
+  if (!run_is_normal_or_transient_status(re.status)) {
+    FAIL(NEW_SRV_ERR_SOURCE_UNAVAILABLE);
+  }
+
+  if ((src_flags = serve_make_source_read_path(cs, src_path, sizeof(src_path), &re)) < 0) {
+    FAIL(NEW_SRV_ERR_SOURCE_NONEXISTANT);
+  }
+  if (generic_read_file(&run_text, 0, &run_size, src_flags, 0, src_path, 0) < 0) {
+    FAIL(NEW_SRV_ERR_DISK_READ_ERROR);
+  }
+
+  if (re.lang_id > 0 && re.lang_id <= cs->max_lang) lang = cs->langs[re.lang_id];
+  if (lang && lang->binary > 0) view_enabled = 0;
+  if (prob && prob->binary) view_enabled = 0;
+  if (view_enabled && run_text && run_size != strlen(run_text)) view_enabled = 0;
+  if (lang) {
+    language_type = ns_get_language_name(lang->id);
+  }
+
+%><s:read var="clar_id" ignoreerrors="yes" default="-1" /><%
+  if (clar_id >= 0) {
+    struct clar_entry_v2 clar;
+    if (clar_get_record(cs->clarlog_state, clar_id, &clar) >= 0) {
+      if (clar.to == phr->user_id && clar.run_id > 0 && !memcmp(&re.run_uuid, &clar.run_uuid, sizeof(re.run_uuid))) {
+        // mark as read
+        if (cs->xuser_state) {
+          cs->xuser_state->vt->set_clar_status(cs->xuser_state, phr->user_id, clar_id, &clar.uuid);
+        }
+      }
+    }
+  }
+
+  if (ej_uuid_is_nonempty(re.run_uuid)) {
+    clar_fetch_run_messages(cs->clarlog_state, &re.run_uuid, &fcev);
+    if (fcev.u > 0 && cs->xuser_state) {
+      for (i = 0; i < fcev.u; ++i) {
+        cs->xuser_state->vt->set_clar_status(cs->xuser_state, phr->user_id, fcev.v[i].e.id, &fcev.v[i].e.uuid);
+      }
+    }
+  }
+
+  if (prob && prob->enable_vcs > 0 && re.is_vcs > 0 && run_text) {
+    vcs_url = ns_get_vcs_snapshot_url(cs, phr, phr->contest_id,
+      re.user_id, re.prob_id, run_text);
+  }
+  if (vcs_url && *vcs_url) {
+    char *p = strstr(run_text, "-----BEGIN CONTENT-----");
+    if (p) *p = 0;
+  }
+
+  unpriv_load_html_style(phr, cnts, 0, 0);
+  l10n_setlocale(phr->locale_id);
+  snprintf(title, sizeof(title), "%s %d", _("Source for run"), run_id);
+#define INCLUDE_PRISM 1
+%><%@include "unpriv_header.csp"
+%><%@include "unpriv_menu.csp"
+%><%@include "unpriv_status.csp"
+%>
+
+<script src="<s:config name="style-prefix" />prism.js"></script>
+
+<div class="l14">
+    <div class="h2-long" style="margin-top: 13px; margin-bottom: 10px;">
+    <h2><s:_>Source code</s:_></h2>
+<%
+  if (vcs_url && *vcs_url) {
+%>
+<div>
+<p>[<a target="_blank" href="<s:v value="vcs_url" escape="false" />">Browse files</a>]</p>
+</div>
+<%
+  }
+%>
+    </div>
+<%
+  if (view_enabled) {
+%>
+    <pre id="ej-run-source" data-run-id="<s:v value="run_id" />" data-user-id="<s:v value="phr->user_id" />" data-contest-id="<s:v value="phr->contest_id" />" data-vcs="<s:v value="(int) re.is_vcs" />" class="line-numbers language-<s:v value="language_type" escape="no" />"><code><s:v value="run_text" /></code></pre>
+<%
+  }
+%>
+
+<s:url name="DownloadRunUrl" ac="download-run">
+    <s:param name="run_id" value="run_id" />
+</s:url>
+<s:url name="ResubmitUrl" ac="view-problem-submit">
+    <s:param name="prob_id" value="re.prob_id" />
+    <s:param name="lang_id" value="re.lang_id" />
+</s:url>
+<p style="display: inline-block;"><s:a url="ResubmitUrl"><s:_>Resubmit</s:_></s:a>&nbsp;&nbsp;<s:a url="DownloadRunUrl"><s:_>Download run</s:_></s:a></p>
+
+<% if (view_enabled && !re.is_vcs) { %>
+<%
+  ns_url_unescaped(compare_source_url, sizeof(compare_source_url), phr, NEW_SRV_ACTION_VIEW_SOURCE, NULL);
+  ns_url_unescaped(compare_status_url, sizeof(compare_status_url), phr, NEW_SRV_ACTION_RUN_STATUS_JSON, NULL);
+%>
+<link rel="stylesheet" href="<s:config name="style-prefix" />source_compare.css" />
+<h3 id="ej-compare-heading"><s:_>Compare own submissions</s:_></h3>
+<form id="ej-source-compare" data-source-url="<s:v value="compare_source_url" />" data-status-url="<s:v value="compare_status_url" />"
+      data-user-id="<s:v value="phr->user_id" />" data-contest-id="<s:v value="phr->contest_id" />"
+      data-error="<s:_>Cannot compare these sources. Check run IDs and source access.</s:_>"
+      data-limit="<s:_>Sources are too large or too different for automatic alignment. Use the original source pages.</s:_>"
+      data-loading="<s:_>Loading sources...</s:_>">
+<datalist id="ej-compare-own-runs"><%
+  for (i = run_get_user_first_run_id(cs->runlog_state, phr->user_id); i >= 0;
+       i = run_get_user_next_run_id(cs->runlog_state, i)) {
+    struct run_entry other;
+    if (run_get_entry(cs->runlog_state, i, &other) < 0 || other.user_id != phr->user_id
+        || other.is_vcs || other.is_hidden || !run_is_normal_or_transient_status(other.status)) continue;
+    if (other.prob_id <= 0 || other.prob_id > cs->max_prob || !cs->probs[other.prob_id]) continue;
+    if (cs->probs[other.prob_id]->binary > 0) continue;
+    if (!serve_is_problem_started(cs, phr->user_id, cs->probs[other.prob_id], 0)) continue;
+    const struct section_language_data *other_lang = NULL;
+    if (other.lang_id > 0 && other.lang_id <= cs->max_lang) other_lang = cs->langs[other.lang_id];
+    if (other_lang && other_lang->binary > 0) continue;
+%><option value="<s:v value="i" />">#<s:v value="i" /> — <s:v value="cs->probs[other.prob_id]->short_name" /> — <% if (other_lang) { %><s:v value="other_lang->short_name" /><% } %></option><%
+  }
+%></datalist>
+<p><label><s:_>First run</s:_> <input type="number" name="first_run" list="ej-compare-own-runs" min="0" required="required" value="<s:v value="run_id" />" /></label>
+<label><s:_>Second run</s:_> <input type="number" name="second_run" list="ej-compare-own-runs" min="0" required="required" /></label>
+<button type="submit" disabled="disabled"><s:_>Compare</s:_></button></p>
+<select id="ej-compare-status-labels" hidden="hidden"><%
+  for (i = 0; i <= RUN_TRANSIENT_LAST; ++i) {
+    if (!run_is_normal_or_transient_status(i)) continue;
+%><option value="<s:v value="i" />"><s:v value="run_status_short_str(i)" /></option><% }
+%></select>
+</form>
+<noscript><p><s:_>Source comparison requires JavaScript. The original source view remains available.</s:_></p></noscript>
+<p id="ej-compare-message" role="status"></p>
+<dialog id="ej-compare-dialog" aria-labelledby="ej-compare-heading">
+<form method="dialog"><button type="submit"><s:_>Close comparison</s:_></button></form>
+<div id="ej-compare-result" class="ej-compare-result"></div>
+</dialog>
+<script src="<s:config name="style-prefix" />source_compare.js"></script>
+<% } %>
+
+<%
+  int enable_view_request_button = 0;
+  const unsigned char *review_button_label = "";
+  if (prob && prob->enable_external_review > 0) {
+    if (!re.review_gen) {
+      if (prob->enable_user_review_request > 0 && run_is_status_for_user_review(re.status)) {
+        enable_view_request_button = 1;
+        review_button_label = "Request review";
+      } else if (prob->enable_user_help_request > 0 && run_is_status_for_user_help(re.status)) {
+        enable_view_request_button = 1;
+        review_button_label = "Request help";
+      }
+    }
+  }
+
+  if (enable_view_request_button) {
+%>
+
+<div id="RequestReviewButtonDiv"><button id="RequestReviewButton"></button></div>
+
+<script type="text/javascript">
+var request_review_json_ac = <s:ac ac="request-review-json" />;
+$(function() {
+  $("#RequestReviewButton").button({
+    label: "<s:v value="review_button_label" />"
+  });
+  $("#RequestReviewButton").on("click", function() {
+    $.ajax({
+      type: "POST",
+      url: self_url,
+      data: {
+        SID: SID,
+        action: request_review_json_ac,
+        run_id: <s:v value="run_id" />,
+      },
+      contentType: "application/x-www-form-urlencoded; charset=utf-8",
+      dataType: "json",
+      success: function(data) {
+        console.log(data);
+        if (data.ok) {
+          $("#RequestReviewButtonDiv").hide();
+          return;
+        }
+        if (data.error && data.error.message) {
+          alert(data.error.message + ", log_id: " + data.error.log_id);
+        } else {
+          alert("request failed");
+        }
+        $("#RequestReviewButtonDiv").hide();
+      },
+      error: function(data) {
+        if (data.responseJSON && data.responseJSON.error && data.responseJSON.error.message) {
+          alert(data.responseJSON.error.message + ", log_id: " + data.responseJSON.error.log_id);
+        } else {
+          alert("request failed");
+        }
+        $("#RequestReviewButtonDiv").hide();
+      }
+    });
+  });
+});
+</script>
+
+<%
+  }
+%>
+
+<%
+  if (re.review_gen != 0 && re.review_status != RERS_COMPLETE && re.review_status!= RERS_COMPLETE_HIDDEN && re.review_status != RERS_FAILED && re.review_status != RERS_CANCELED) {
+%>
+  <p>Review is in progress...</p>
+<%
+  }
+%>
+
+<%
+    if (re.review_gen > 0 && re.review_status == RERS_COMPLETE) {
+      if (run_review_fetch_by_crg(cs->runlog_state, run_id, re.review_gen, 0, &review) > 0) {
+        if (review.status == RERS_COMPLETE && (review.purpose == RERP_REVIEW || review.purpose == RERP_HELP)) {
+          if (review.approved_text && markdown_parse_str(review.approved_text, &md_review) >= 0 && md_review.size > 0) {
+%>
+<h2><s:_>Run review</s:_></h2>
+<%
+            fwrite_unlocked(md_review.data, 1, md_review.size, out_f);
+          }
+        }
+      }
+    }
+%>
+
+<%
+    if (fcev.u > 0) {
+%>
+<div class="h2-long" style="margin-top: 13px; margin-bottom: 10px;">
+<h2><s:_>Run comments</s:_></h2>
+</div>
+
+<div class="width-100">
+<table class="message-table">
+    <tr class="mes-top">
+        <td><s:_>Author</s:_></td>
+        <td><s:_>Run comment</s:_></td>
+    </tr>
+<%
+      for (i = 0; i < fcev.u; ++i) {
+%>
+   <tr>
+       <td class="profile">
+<%
+        if (!fcev.v[i].e.from) {
+            if (global->show_judge_identity > 0 && fcev.v[i].e.j_from > 0) {
+%><b><s:_>Judge</s:_></b> (<s:v value="teamdb_get_name_2(cs->teamdb_state, fcev.v[i].e.j_from)" />)<%
+            } else {
+%><b><s:_>Judge</s:_></b><%
+            }
+        } else {
+%><s:v value="teamdb_get_name_2(cs->teamdb_state, fcev.v[i].e.from)" /><%
+        }
+%>
+<br/>
+<s:v value="fcev.v[i].e.time" />
+       </td>
+       <td>
+<pre><s:v value="skip_message_headers(fcev.v[i].text)" checkExpr="" /></pre>
+       </td>
+   </tr>
+<%
+    }
+%>
+</table>
+</div>
+<%
+    }
+
+
+%>
+</div>
+<%@include "unpriv_footer.csp"
+%><%
+cleanup:;
+  markdown_free(&md_review);
+  run_review_free(&review);
+  clar_free_fcev(&fcev);
+  l10n_resetlocale();
+  html_armor_free(&ab);
+  xfree(rep_text);
+  xfree(run_text);
+  xfree(vcs_url);
+%>

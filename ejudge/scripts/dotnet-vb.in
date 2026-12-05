@@ -1,0 +1,81 @@
+#! /bin/bash
+# Copyright (c) 2019-2026 Alexander Chernov <cher@ejudge.ru>
+# Modified by Artem Mirijanyan.
+
+# A script for compilation of C# programs using the dotnet compiler.
+# Usage: dotnet-cs in-file out-file
+
+# using EJUDGE_FLAGS we may pass additional flags
+
+LANG_CONFIG_DIR="@lang_config_dir@"
+THIS_LANGUAGE="dotnet-vb"
+[ "${EJUDGE_LANG_CONFIG}" = "" ] && EJUDGE_LANG_CONFIG="${LANG_CONFIG_DIR}/${THIS_LANGUAGE}.cfg"
+
+if [ -f "${LANG_CONFIG_DIR}/${THIS_LANGUAGE}.env" ]
+then
+  . "${LANG_CONFIG_DIR}/${THIS_LANGUAGE}.env"
+fi
+
+if [ -f "${EJUDGE_LANG_CONFIG}" ]
+then
+  . "${EJUDGE_LANG_CONFIG}"
+else
+  version="unknown"
+  DOTNETRUN="mcs"
+  DOTNETDIR=""
+fi
+
+if [ x"${version}" = x ]
+then
+  echo "This language is not supported." >&2
+  exit 1
+fi
+
+if [ x"${DOTNETDIR}" != x ]
+then
+  PATH="${DOTNETDIR}/bin:${PATH}"
+fi
+
+if [ "${EJUDGE_BUILD_SCRIPT}" != "" ]
+then
+    export EJUDGE_LANGUAGE="${THIS_LANGUAGE}"
+    export EJUDGE_COMPILER="${DOTNETRUN}"
+    exec "${EJUDGE_BUILD_SCRIPT}" $@
+fi
+
+if [ "${EJUDGE_OPT_BUILD_SCRIPT}" != "" -a -x "${EJUDGE_OPT_BUILD_SCRIPT}" ]
+then
+    export EJUDGE_LANGUAGE="${THIS_LANGUAGE}"
+    export EJUDGE_COMPILER="${DOTNETRUN}"
+    exec "${EJUDGE_OPT_BUILD_SCRIPT}" $@
+fi
+
+#[[ "${EJUDGE_FLAGS}" = "" ]] && EJUDGE_FLAGS="-optimize+"
+
+unset LANG
+unset LC_ALL
+unset LC_MESSAGES
+unset LANGUAGE
+
+export DOTNET_NOLOGO=true
+export DOTNET_CLI_TELEMETRY_OPTOUT=true
+
+if ! "${DOTNETRUN}" new console -lang 'vb' -n solution
+then
+    echo "Compilation failed." >&2
+    exit 1
+fi
+
+cat "$1" > solution/Program.vb
+
+target="${DOTNETTARGET}"
+
+if ! "${DOTNETRUN}" build -c Release solution
+then
+    echo "Compilation failed." >&2
+    exit 1
+fi
+
+mv solution/bin/Release/${target}/solution.dll "$2"
+
+exit 0

@@ -1,0 +1,47 @@
+#! /bin/bash
+# Copyright (c) 2003-2026 Alexander Chernov <cher@ejudge.ru>
+# Modified by Artem Mirijanyan.
+
+# This is a `compilation' script for the Perl language.
+# The idea is to append "#!${PERLPATH} -W" string
+# to the beginning of the file.
+# Usage: perl <input> <output>
+
+# using EJUDGE_FLAGS we may pass additional flags
+
+LANG_CONFIG_DIR="@lang_config_dir@"
+[ "${EJUDGE_LANG_CONFIG}" = "" ] && EJUDGE_LANG_CONFIG="${LANG_CONFIG_DIR}/perl.cfg"
+
+if [ -f "${EJUDGE_LANG_CONFIG}" ]
+then
+  . "${EJUDGE_LANG_CONFIG}"
+else
+  version="unknown"
+  PERLPATH="/usr/bin/perl"
+fi
+
+if [ x"${version}" = x ]
+then
+  echo "This language is not supported." >&2
+  exit 1
+fi
+
+if [ "${EJUDGE_BUILD_SCRIPT}" != "" ]
+then
+    export EJUDGE_LANGUAGE="perl"
+    export EJUDGE_COMPILER="${PERLPATH}"
+    exec "${EJUDGE_BUILD_SCRIPT}" $@
+fi
+
+if [ "${EJUDGE_OPT_BUILD_SCRIPT}" != "" -a -x "${EJUDGE_OPT_BUILD_SCRIPT}" ]
+then
+    export EJUDGE_LANGUAGE="perl"
+    export EJUDGE_COMPILER="${PERLPATH}"
+    exec "${EJUDGE_OPT_BUILD_SCRIPT}" $@
+fi
+
+echo "#! ${PERLPATH} -W ${EJUDGE_FLAGS}" > $2
+echo >> $2
+cat $1 >> $2
+chmod +x $2
+exit 0

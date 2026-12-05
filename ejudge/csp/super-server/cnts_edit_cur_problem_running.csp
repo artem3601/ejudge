@@ -1,0 +1,174 @@
+<% // -*- html -*-
+    int inherited_checker_controls_passes = sup_prob && sup_prob->checker_protocol
+        && !strcmp(sup_prob->checker_protocol, "multipass");
+%>
+<div id="RunningDialogDiv" title="Running">
+    <s:form id="RunningDialogForm">
+        <s:hidden name="action" ac="prob-save-running-form" />
+        <input type="hidden" id="RunningDialogProbId" name="prob_id" value="" />
+
+        <%@expand MENU_YESNO3 "disable_testing" "running" "Disable any testing of submissions" "250" %>
+        <%@expand MENU_YESNO3 "disable_auto_testing" "running" "Disable automatic testing of submissions" "250" %>
+        <%@expand MENU_YESNO3 "enable_compilation" "running" "Still compile runs to mark as ACCEPTED" "250" %>
+        <%@expand MENU_YESNO3 "manual_checking" "running" "Problem is checked manually" "250" %>
+        <%@expand MENU_YESNO3 "check_presentation" "running" "Check output presentation anyway" "250" %>
+        <%@expand MENU_YESNO3 "use_stdin" "running" "Use standard input" "250" %>
+        <%@expand MENU_YESNO3 "combined_stdin" "running" "Combined standard/file input" "250" %>
+        <%@expand MENU_TEXTFIELD_WITH_DEFAULT "input_file" "running" "Input file name" "250" %>
+        <%@expand MENU_YESNO3 "use_stdout" "running" "Use standard output" "250" %>
+        <%@expand MENU_YESNO3 "combined_stdout" "running" "Combined standard/file output" "250" %>
+        <%@expand MENU_TEXTFIELD_WITH_DEFAULT "output_file" "running" "Output file name" "250" %>
+        <%@expand MENU_YESNO3 "disable_stderr" "running" "Consider output to stderr as PE" "250" %>
+        <%@expand MENU_YESNO3 "ignore_exit_code" "running" "Ignore exit code" "250" %>
+        <%@expand MENU_TEXTFIELD_WITH_DEFAULT "start_cmd" "running" "Start proxy program" "250" %>
+        <%@expand MENU_TEXTFIELD "start_env" "running" "Start environment" "250" %>
+
+        <%@expand MENU_TEXTFIELD_WITH_DEFAULT "run_count" "running" "Passes per test (1–64)" "250" %>
+        <%@expand MENU_TEXTFIELD_WITH_DEFAULT "interactor_runs" "running" "Interactor passes (e.g. 1 2)" "250" %>
+        <div id="edit-checker_protocol-div">
+            <div style="width: 250px; display: inline-block;"><label for="edit-checker_protocol">Checker protocol:</label></div>
+            <select id="edit-checker_protocol" name="checker_protocol" onchange="runningDialogOnChange()">
+                <option value="">Default</option>
+                <option value="ejudge">Ejudge</option>
+                <option value="polygon">Polygon</option>
+                <option value="testlib">Testlib</option>
+                <option value="multipass">Checker controls the passes</option>
+            </select>
+        </div>
+        <%@expand MENU_TEXTFIELD "checker_args" "running" "Checker arguments (quoted list)" "250" %>
+        <%@expand MENU_TEXTFIELD "interactor_args" "running" "Interactor arguments (quoted list)" "250" %>
+
+    </s:form>
+</div>
+
+<script type="text/javascript">
+$(function() {
+    var size = runningDialogSize();
+    runningDialog = $("#RunningDialogDiv").dialog({
+        autoOpen: false,
+        height: size.height,
+        width: size.width,
+        position: size.position,
+        modal: true,
+        buttons: {
+            "Save": function() {
+                var postData = $("#RunningDialogForm").serialize();
+                var formURL = $("#RunningDialogForm").attr("action");
+                $.ajax({
+                    url : formURL,
+                    type: "POST",
+                    data : postData,
+                    success:function(data, textStatus, jqXHR) {
+                        //data: return data from server
+                        if (data.retval < 0) {
+                            alert(data.messages || "Invalid running settings");
+                            return;
+                        }
+                        document.location.reload(true);
+                    },
+                    error: function(jqXHR, textStatus, errorThrown) {
+                        //if fails
+                    }
+                });
+            },
+            Cancel: function() {
+                runningDialog.dialog("close");
+            }
+        },
+        close : function() {
+        }
+    });
+
+    $("#orig-disable_auto_testing-div").toggle(<s:v type="jsbool" value="tmp_prob->disable_testing <= 0" />);
+    $("#orig-enable_compilation-div").toggle(<s:v type="jsbool" value="tmp_prob->disable_testing <= 0 && tmp_prob->disable_auto_testing > 0" />);
+    $("#orig-check_presentation-div").toggle(<s:v type="jsbool" value="tmp_prob->manual_checking > 0" />);
+    $("#orig-input_file-div").toggle(<s:v type="jsbool" value="tmp_prob->use_stdin <= 0 || tmp_prob->combined_stdin > 0" />);
+    $("#orig-output_file-div").toggle(<s:v type="jsbool" value="tmp_prob->use_stdout <= 0 || tmp_prob->combined_stdout > 0" />);
+    $("#orig-start_env-div").toggle(<s:v type="jsbool" value="tmp_prob->start_cmd && tmp_prob->start_cmd[0] && prob_id > 0" />);
+});
+
+function runningDialogSize()
+{
+    var viewport = window.visualViewport;
+    var width = viewport ? viewport.width : document.documentElement.clientWidth;
+    var height = viewport ? viewport.height : window.innerHeight;
+    var dialogWidth = Math.max(200, Math.min(650, width - 24));
+    var dialogHeight = Math.max(100, Math.min(560, height - 24));
+    return {
+        width: dialogWidth,
+        height: dialogHeight,
+        position: { my: "left top", at: "left+" + Math.max(12, (width - dialogWidth) / 2)
+                    + " top+" + Math.max(12, (height - dialogHeight) / 2), of: window }
+    };
+}
+
+function popupRunningDialog(e, skipField)
+{
+    $("#RunningDialogProbId").val(prob_id);
+
+    <%@expand COPY_YESNO3 "disable_testing"  %>
+    <%@expand COPY_YESNO3 "disable_auto_testing"  %>
+    <%@expand COPY_YESNO3 "enable_compilation"  %>
+    <%@expand COPY_YESNO3 "manual_checking"  %>
+    <%@expand COPY_YESNO3 "check_presentation"  %>
+    <%@expand COPY_YESNO3 "use_stdin"  %>
+    <%@expand COPY_YESNO3 "combined_stdin"  %>
+    <%@expand COPY_TEXTFIELD_WITH_DEFAULT "input_file" "!prob->input_file" %>
+    <%@expand COPY_YESNO3 "use_stdout"  %>
+    <%@expand COPY_YESNO3 "combined_stdout"  %>
+    <%@expand COPY_TEXTFIELD_WITH_DEFAULT "output_file" "!prob->output_file" %>
+    <%@expand COPY_YESNO3 "disable_stderr"  %>
+    <%@expand COPY_YESNO3 "ignore_exit_code"  %>
+    <%@expand COPY_TEXTFIELD_WITH_DEFAULT "start_cmd" "!prob->start_cmd" %>
+    <%@expand COPY_TEXTFIELD "start_env"  %>
+    <%@expand COPY_TEXTFIELD_WITH_DEFAULT "run_count" "prob->run_count < 0" %>
+    <%@expand COPY_TEXTFIELD_WITH_DEFAULT "interactor_runs" "!prob->interactor_runs" %>
+    <%@expand COPY_TEXTFIELD "checker_protocol" %>
+    <%@expand COPY_TEXTFIELD "checker_args" %>
+    <%@expand COPY_TEXTFIELD "interactor_args" %>
+
+    <%@expand CLEAR_TEXTFIELD_WITH_DEFAULT "input_file" %>
+    <%@expand CLEAR_TEXTFIELD_WITH_DEFAULT "output_file" %>
+    <%@expand CLEAR_TEXTFIELD_WITH_DEFAULT "start_cmd" %>
+    <%@expand CLEAR_TEXTFIELD "start_env" %>
+    <%@expand CLEAR_TEXTFIELD_WITH_DEFAULT "run_count" %>
+    <%@expand CLEAR_TEXTFIELD_WITH_DEFAULT "interactor_runs" %>
+    <%@expand CLEAR_TEXTFIELD "checker_protocol" %>
+    <%@expand CLEAR_TEXTFIELD "checker_args" %>
+    <%@expand CLEAR_TEXTFIELD "interactor_args" %>
+
+    if (e) e.stopPropagation();
+    runningDialogOnChange();
+    runningDialog.dialog('option', runningDialogSize());
+    $("#RunningDialogDiv").dialog('open');
+}
+
+function runningDialogOnChange(field)
+{
+    var protocol = $("#edit-checker_protocol").val();
+    var checker_controls_passes = protocol == "multipass" || (!protocol && <s:v type="jsbool" value="inherited_checker_controls_passes" />);
+    $("label[for=edit-run_count]").text(checker_controls_passes ? "Maximum passes per test (1–64):" : "Passes per test (1–64):");
+    var disable_testing = toBool($("#edit-disable_testing").val(), <s:v type="jsbool" value="sup_prob && sup_prob->disable_testing > 0" />);
+    $("#edit-disable_auto_testing-div").toggle(!disable_testing);
+    $("#edit-enable_compilation-div").toggle(!disable_testing && toBool($("#edit-disable_auto_testing").val(), <s:v type="jsbool" value="sup_prob && sup_prob->disable_auto_testing > 0" />));
+    $("#edit-check_presentation-div").toggle(toBool($("#edit-manual_checking").val(), <s:v type="jsbool" value="sup_prob && sup_prob->manual_checking > 0" />));
+
+    var use_stdin = toBool($("#edit-use_stdin").val(), <s:v type="jsbool" value="sup_prob && sup_prob->use_stdin > 0" />);
+    var combined_stdin = toBool($("#edit-combined_stdin").val(), <s:v type="jsbool" value="sup_prob && sup_prob->combined_stdin > 0" />);
+    var use_stdout = toBool($("#edit-use_stdout").val(), <s:v type="jsbool" value="sup_prob && sup_prob->use_stdout > 0" />);
+    var combined_stdout = toBool($("#edit-combined_stdout").val(), <s:v type="jsbool" value="sup_prob && sup_prob->combined_stdout > 0" />);
+
+    $("#edit-input_file-div").toggle(!use_stdin || combined_stdin);
+    $("#edit-output_file-div").toggle(!use_stdout || combined_stdout);
+
+    <%@expand ONCHANGE_WITH_DEFAULT "input_file" %>
+    <%@expand ONCHANGE_WITH_DEFAULT "output_file" %>
+    <%@expand ONCHANGE_WITH_DEFAULT "start_cmd" %>
+    <%@expand ONCHANGE_WITH_DEFAULT "run_count" %>
+    <%@expand ONCHANGE_WITH_DEFAULT "interactor_runs" %>
+
+    $("#edit-start_env-div").toggle($("#edit-start_cmd").val() != "" || <s:v type="jsbool" value="sup_prob && sup_prob->start_cmd && prob_id > 0" />);
+}
+
+
+</script>

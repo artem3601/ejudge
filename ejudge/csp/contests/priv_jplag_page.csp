@@ -1,0 +1,27 @@
+<%
+/* Copyright (C) 2026 Ejudge fork contributors. */
+/* Modified by Artem Mirijanyan. */
+/* Distributed under the GNU GPL, version 2 or any later version. */
+%><%@include "priv_includes.csp"
+%><%
+#include "ejudge/jplag.h"
+%><%@set getter_name = "csp_get_priv_jplag_page"
+%><%@set ac_prefix = "NEW_SRV_ACTION_"
+%><%@set err_prefix = "NEW_SRV_ERR_"
+%><%@page csp_view_priv_jplag_page(PageInterface *pg, FILE *log_f, FILE *out_f, struct http_request_info *phr)
+%><%@include "priv_stdvars.csp"
+%><%
+  const unsigned char *title = _("Antiplagiat");
+  int enable_main_menu = 1;
+  if (phr->role != USER_ROLE_ADMIN || opcaps_check(phr->caps, OPCAP_DUMP_RUNS) < 0) FAIL(NEW_SRV_ERR_PERMISSION_DENIED);
+  l10n_setlocale(phr->locale_id);
+%><%@include "priv_header.csp"
+%>
+</div>
+<% ns_jplag_render(out_f, phr, cnts, extra);
+%><%@include "priv_footer.csp"
+%><%
+cleanup:;
+  l10n_resetlocale();
+  html_armor_free(&ab);
+%>

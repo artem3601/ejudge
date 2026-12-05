@@ -1,0 +1,148 @@
+#! /bin/bash
+# Copyright (c) 2019-2026 Alexander Chernov <cher@ejudge.ru>
+# Modified by Artem Mirijanyan.
+
+# A script for compilation of C# programs using the dotnet compiler.
+# Usage: dotnet-cs in-file out-file
+
+prefix="@prefix@"
+
+LANG_CONFIG_DIR="@lang_config_dir@"
+THIS_LANGUAGE="dotnet-cs"
+[ "${EJUDGE_LANG_CONFIG}" = "" ] && EJUDGE_LANG_CONFIG="${LANG_CONFIG_DIR}/${THIS_LANGUAGE}.cfg"
+
+if [ -f "${LANG_CONFIG_DIR}/${THIS_LANGUAGE}.env" ]
+then
+  . "${LANG_CONFIG_DIR}/${THIS_LANGUAGE}.env"
+fi
+
+if [ -f "${EJUDGE_LANG_CONFIG}" ]
+then
+  . "${EJUDGE_LANG_CONFIG}"
+else
+  version="unknown"
+  DOTNETRUN="mcs"
+  DOTNETDIR=""
+fi
+
+if [ x"${version}" = x ]
+then
+  echo "This language is not supported." >&2
+  exit 1
+fi
+
+if [ x"${DOTNETDIR}" != x ]
+then
+  PATH="${DOTNETDIR}/bin:${PATH}"
+fi
+
+if [ "${EJUDGE_BUILD_SCRIPT}" != "" ]
+then
+    export EJUDGE_LANGUAGE="${THIS_LANGUAGE}"
+    export EJUDGE_COMPILER="${DOTNETRUN}"
+    exec "${EJUDGE_BUILD_SCRIPT}" $@
+fi
+
+if [ "${EJUDGE_OPT_BUILD_SCRIPT}" != "" -a -x "${EJUDGE_OPT_BUILD_SCRIPT}" ]
+then
+    export EJUDGE_LANGUAGE="${THIS_LANGUAGE}"
+    export EJUDGE_COMPILER="${DOTNETRUN}"
+    exec "${EJUDGE_OPT_BUILD_SCRIPT}" $@
+fi
+
+#[[ "${EJUDGE_FLAGS}" = "" ]] && EJUDGE_FLAGS="-optimize+"
+
+unset LANG
+unset LC_ALL
+unset LC_MESSAGES
+unset LANGUAGE
+
+export DOTNET_NOLOGO=true
+export DOTNET_CLI_TELEMETRY_OPTOUT=true
+
+if [ "$EJUDGE_HAS_PROJECT" = 1 ]
+then
+    if [ x"${EJUDGE_SOLUTION_FILE}" = x ]
+    then
+        echo "EJUDGE_SOLUTION_FILE must be specified" >&2
+        exit 1
+    fi
+    mv "$1" "${EJUDGE_SOLUTION_FILE}.cs"
+
+    if ! "${DOTNETRUN}" build -c Release
+    then
+        echo "Compilation failed." >&2
+        exit 1
+    fi
+    if ! mv bin/Release/${DOTNETTARGET}/solution.dll "$2"
+    then
+        echo "Compilation output is missing" >&2
+        exit 1
+    fi
+    exit 0
+fi
+
+TEMPLATE_DIR="${prefix}/share/ejudge/template"
+TEMPLATE_FILE="${TEMPLATE_DIR}/dotnet-cs.tbz"
+
+if [ -w "${TEMPLATE_DIR}" ]
+then
+    if [ ! -f "${TEMPLATE_FILE}" ]
+    then
+        echo "No template file, creating." >&2
+
+        if ! "${DOTNETRUN}" new console -lang 'c#' -n solution
+        then
+            echo "Compilation failed." >&2
+            exit 1
+        fi
+
+        if ! tar cfz "${TEMPLATE_FILE}" solution
+        then
+            echo "Template file creation failed." >&2
+            exit 1
+        fi
+        rm -rf solution
+    fi
+
+    if [ ! -f "${TEMPLATE_FILE}" ]
+    then
+        echo "No template file, exiting." >&2
+        exit 1
+    fi
+
+    if ! tar xf "${TEMPLATE_FILE}"
+    then
+        echo "Failed to restore template file." >&2
+        exit 1
+    fi
+else
+    if [ -f "${TEMPLATE_FILE}" ]
+    then
+        if ! tar xf "${TEMPLATE_FILE}"
+        then
+            echo "Failed to restore template file." >&2
+            exit 1
+        fi
+    else
+        if ! "${DOTNETRUN}" new console -lang 'c#' -n solution
+        then
+            echo "Compilation failed." >&2
+            exit 1
+        fi
+    fi
+fi
+
+cat "$1" > solution/Program.cs
+
+target="${DOTNETTARGET}"
+
+if ! "${DOTNETRUN}" build -c Release solution
+then
+    echo "Compilation failed." >&2
+    exit 1
+fi
+
+mv solution/bin/Release/${target}/solution.dll "$2"
+
+exit 0

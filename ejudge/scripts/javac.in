@@ -1,0 +1,162 @@
+#! /bin/bash
+# Copyright (c) 2004-2026 Alexander Chernov <cher@ejudge.ru>
+# Modified by Artem Mirijanyan.
+
+# Usage: javac in-file out-file
+
+# using EJUDGE_FLAGS we may pass additional flags
+
+prefix="@prefix@"
+exec_prefix="@exec_prefix@"
+libexecdir="@libexecdir@"
+
+infile="$1"
+outfile="$2"
+
+LANG_CONFIG_DIR="@lang_config_dir@"
+THIS_LANGUAGE="javac"
+[ "${EJUDGE_LANG_CONFIG}" = "" ] && EJUDGE_LANG_CONFIG="${LANG_CONFIG_DIR}/${THIS_LANGUAGE}.cfg"
+
+if [ -f "${LANG_CONFIG_DIR}/${THIS_LANGUAGE}.env" ]
+then
+  . "${LANG_CONFIG_DIR}/${THIS_LANGUAGE}.env"
+fi
+
+if [ -f "${EJUDGE_LANG_CONFIG}" ]
+then
+    . "${EJUDGE_LANG_CONFIG}"
+else
+    version="unknown"
+    JAVARUN="/usr/bin/java"
+    JAVACRUN="/usr/bin/javac"
+    JAVADIR="/usr"
+    JAVAVER="1.6"
+fi
+
+if [ x"${version}" = x ]
+then
+    echo "This language is not supported." >&2
+    exit 1
+fi
+
+if [ "${EJUDGE_BUILD_SCRIPT}" != "" ]
+then
+    export EJUDGE_LANGUAGE="${THIS_LANGUAGE}"
+    export EJUDGE_COMPILER="${JAVACRUN}"
+    exec "${EJUDGE_BUILD_SCRIPT}" $@
+fi
+
+if [ "${EJUDGE_OPT_BUILD_SCRIPT}" != "" -a -x "${EJUDGE_OPT_BUILD_SCRIPT}" ]
+then
+    export EJUDGE_LANGUAGE="${THIS_LANGUAGE}"
+    export EJUDGE_COMPILER="${JAVACRUN}"
+    exec "${EJUDGE_OPT_BUILD_SCRIPT}" $@
+fi
+
+# avoid setting JAVA_HOME if it is already set
+# actually, setting of JAVA_HOME breaks some systems, so don't do it
+MY_JAVA_HOME="${JAVA_HOME}"
+if [ "${MY_JAVA_HOME}" = "" ]
+then
+    MY_JAVA_HOME="${JAVADIR}"
+    PATH="${MY_JAVA_HOME}/bin:${PATH}"
+    export PATH
+fi
+
+D=`dirname "${JAVARUN}"`
+if [ "$D" = "." ]
+then
+    JARRUN=jar
+else
+    JARRUN="${D}/jar"
+fi
+
+solution_file=""
+if [ "${EJUDGE_SOLUTION_FILE_JAVA}" != "" ]
+then
+    solution_file="${EJUDGE_SOLUTION_FILE_JAVA}"
+elif [ "${EJUDGE_SOLUTION_FILE}" != "" ]
+then
+    solution_file="${EJUDGE_SOLUTION_FILE}"
+fi
+start_file=""
+if [ "${EJUDGE_START_FILE_JAVA}" != "" ]
+then
+    start_file="${EJUDGE_START_FILE_JAVA}"
+elif [ "${EJUDGE_START_FILE}" != "" ]
+then
+    start_file="${EJUDGE_START_FILE}"
+fi
+
+if [ "${solution_file}" != "" -a "${start_file}" != "" ]
+then
+    if ! mv "${infile}" "${solution_file}.java"
+    then
+        echo "failed to rename source file" >&2
+        exit 1
+    fi
+
+    CPOPT=
+    if [ "${EJUDGE_CLASSPATH}" != "" ]
+    then
+        CPOPT=" -cp ${EJUDGE_CLASSPATH} "
+    fi
+
+    "${JAVACRUN}" --release "${JAVAVER}" ${CPOPT} ${EJUDGE_FLAGS} *.java ${EJUDGE_FLAGS_2} || exit 1
+
+    MOPT=
+    if [ "${EJUDGE_CLASSPATH}" != "" ]
+    then
+        echo "Class-Path: ${EJUDGE_CLASSPATH}" > manifest.txt
+        MOPT=" -m manifest.txt "
+    fi
+
+    exec "${JARRUN}" -c -f "${outfile}" ${MOPT} -e "${start_file}" *.class
+fi
+
+rm -f *.class
+
+JAVA_CLASSNAME="${libexecdir}/ejudge/lang/java-classname.jar"
+
+# Extract the class name from the source file
+USER_CLASS=`"${JAVARUN}" -jar "${JAVA_CLASSNAME}" "${infile}"`
+if [ "${USER_CLASS}" = "" ]
+then
+    echo "failed to detect java class name" >&2
+    exit 1
+fi
+
+USER_SOURCE="${USER_CLASS}.java"
+
+if [ "${infile}" != "${USER_SOURCE}" ]
+then
+    if ! mv "${infile}" "${USER_SOURCE}"
+    then
+        echo "failed to rename source file" >&2
+        exit 1
+    fi
+fi
+
+if [ "${EJUDGE_MAIN_CLASS}" != "" ]
+then
+    MAIN_CLASS="${EJUDGE_MAIN_CLASS}"
+else
+    MAIN_CLASS="${USER_CLASS}"
+fi
+
+CPOPT=
+if [ "${EJUDGE_CLASSPATH}" != "" ]
+then
+    CPOPT=" -cp ${EJUDGE_CLASSPATH} "
+fi
+
+"${JAVACRUN}" --release "${JAVAVER}" ${CPOPT} ${EJUDGE_FLAGS} *.java ${EJUDGE_FLAGS_2} || exit 1
+
+MOPT=
+if [ "${EJUDGE_CLASSPATH}" != "" ]
+then
+    echo "Class-Path: ${EJUDGE_CLASSPATH}" > manifest.txt
+    MOPT=" -m manifest.txt "
+fi
+
+exec "${JARRUN}" -c -f "${outfile}" ${MOPT} -e "${MAIN_CLASS}" *.class

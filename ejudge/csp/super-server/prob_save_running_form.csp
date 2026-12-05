@@ -1,0 +1,231 @@
+<% //-*- c -*-
+%><%@include "includes.csp"
+%><%
+
+#include <ctype.h>
+#include <errno.h>
+#include <stdlib.h>
+
+#define COPYSTR(f) snprintf(prob->f, sizeof(prob->f), "%s", (f))
+#define MOVEENV(f) sarray_free(prob->f); prob->f = f; f = NULL
+#define MOVESTR(f) xfree(prob->f); prob->f = f; f = NULL
+
+%><%@set getter_name = "csp_get_prob_save_running_form"
+%><%@set ac_prefix = "SSERV_CMD_"
+%><%@set err_prefix = "SSERV_ERR_"
+%><%@page csp_view_prob_save_running_form(PageInterface *pg, FILE *log_f, FILE *out_f, struct http_request_info *phr)
+%><%@include "stdvars.csp"
+%><%
+    snprintf(phr->content_type, sizeof(phr->content_type), "application/json; charset=%s", EJUDGE_CHARSET);
+
+    int prob_id = 0;
+    int disable_testing = -1;
+    int disable_auto_testing = -1;
+    int enable_compilation = -1;
+    int manual_checking = -1;
+    int check_presentation = -1;
+    int use_stdin = -1;
+    int combined_stdin = -1;
+    unsigned char *input_file = NULL;
+    ejintbool_t input_file_dflt = 0;
+    int use_stdout = -1;
+    int combined_stdout = -1;
+    unsigned char *output_file = NULL;
+    ejintbool_t output_file_dflt = 0;
+    int disable_stderr = -1;
+    int ignore_exit_code = -1;
+    int ignore_term_signal = -1;
+    unsigned char *start_cmd = NULL;
+    ejintbool_t start_cmd_dflt = 0;
+    char **start_env = NULL;
+    int run_count = -1;
+    ejintbool_t run_count_dflt = 0;
+    unsigned char *interactor_runs = NULL;
+    ejintbool_t interactor_runs_dflt = 0;
+    unsigned char *checker_protocol = NULL;
+    char **checker_args = NULL;
+    char **interactor_args = NULL;
+
+    int i;
+    struct section_problem_data *prob = NULL;
+
+    char *msg_s = NULL;
+    size_t msg_z = 0;
+    FILE *msg_f = open_memstream(&msg_s, &msg_z);
+
+%><s:read var="prob_id" required="yes" /><%
+%><s:read var="disable_testing" default="-1" /><%
+%><s:read var="disable_auto_testing" default="-1" /><%
+%><s:read var="enable_compilation" default="-1" /><%
+%><s:read var="manual_checking" default="-1" /><%
+%><s:read var="check_presentation" default="-1" /><%
+%><s:read var="use_stdin" default="-1" /><%
+%><s:read var="combined_stdin" default="-1" /><%
+%><s:read var="input_file" normalize="yes" nonnull="yes" /><%
+%><s:read var="input_file_dflt" default="0" /><%
+%><s:read var="use_stdout" default="-1" /><%
+%><s:read var="combined_stdout" default="-1" /><%
+%><s:read var="output_file" normalize="yes" nonnull="yes" /><%
+%><s:read var="output_file_dflt" default="0" /><%
+%><s:read var="disable_stderr" default="-1" /><%
+%><s:read var="ignore_exit_code" default="-1" /><%
+%><s:read var="ignore_term_signal" default="-1" /><%
+%><s:read var="start_cmd" normalize="yes" nonnull="yes" /><%
+%><s:read var="start_cmd_dflt" default="0" /><%
+%><s:read var="start_env" /><%
+%><s:read var="run_count" default="-1" /><%
+%><s:read var="run_count_dflt" default="0" /><%
+%><s:read var="interactor_runs" normalize="yes" nonnull="yes" /><%
+%><s:read var="interactor_runs_dflt" default="0" /><%
+%><s:read var="checker_protocol" normalize="yes" nonnull="yes" /><%
+%><s:read var="checker_args" /><%
+%><s:read var="interactor_args" /><%
+
+    if (retval || !phr->ss) goto cleanup;
+
+    if (run_count_dflt) run_count = -1;
+    if (run_count != -1 && (run_count < 1 || run_count > 64)) {
+        fprintf(msg_f, "Solution passes must be between 1 and 64.\n");
+        FAIL(SSERV_ERR_INVALID_PARAMETER);
+    }
+    if (interactor_runs_dflt || !interactor_runs[0]) {
+        xfree(interactor_runs);
+        interactor_runs = NULL;
+    }
+    if (!checker_protocol[0]) {
+        xfree(checker_protocol);
+        checker_protocol = NULL;
+    } else if (strcmp(checker_protocol, "ejudge") && strcmp(checker_protocol, "polygon")
+               && strcmp(checker_protocol, "testlib") && strcmp(checker_protocol, "multipass")) {
+        fprintf(msg_f, "Unknown checker protocol.\n");
+        FAIL(SSERV_ERR_INVALID_PARAMETER);
+    }
+    if (interactor_runs) {
+        const unsigned char *p = interactor_runs;
+        int count = 0;
+        while (*p) {
+            while (isspace(*p) || *p == ',') ++p;
+            if (!*p) break;
+            char *end = NULL;
+            errno = 0;
+            long number = strtol(p, &end, 10);
+            if (!isdigit(*p) || errno || number < 1 || number > 64
+                || (run_count > 0 && number > run_count)
+                || (*end && !isspace((unsigned char) *end) && *end != ',')) {
+                fprintf(msg_f, "Invalid interactor pass list.\n");
+                FAIL(SSERV_ERR_INVALID_PARAMETER);
+            }
+            ++count;
+            p = (unsigned char *) end;
+        }
+        if (!count) FAIL(SSERV_ERR_INVALID_PARAMETER);
+    }
+
+    if (disable_testing > 0) disable_testing = 1;
+    if (disable_auto_testing > 0) disable_auto_testing = 1;
+    if (enable_compilation > 0) enable_compilation = 1;
+    if (manual_checking > 0) manual_checking = 1;
+    if (check_presentation > 0) check_presentation = 1;
+    if (use_stdin > 0) use_stdin = 1;
+    if (combined_stdin > 0) combined_stdin = 1;
+    if (input_file_dflt) {
+        xfree(input_file);
+        input_file = NULL;
+    }
+    if (use_stdout > 0) use_stdout = 1;
+    if (combined_stdout > 0) combined_stdout = 1;
+    if (output_file_dflt) {
+        xfree(output_file);
+        output_file = NULL;
+    }
+    if (disable_stderr > 0) disable_stderr = 1;
+    if (ignore_exit_code > 0) ignore_exit_code = 1;
+    if (ignore_term_signal > 0) ignore_term_signal = 1;
+    if (start_cmd_dflt) {
+        xfree(start_cmd);
+        start_cmd = NULL;
+    }
+
+    if (prob_id <= 0) {
+        i = -prob_id;
+        if (i >= phr->ss->aprob_u) FAIL(SSERV_ERR_INVALID_PARAMETER);
+        prob = phr->ss->aprobs[i];
+        if (!prob) FAIL(SSERV_ERR_INVALID_PARAMETER);
+        if (disable_testing < 0) disable_testing = 0;
+        if (disable_auto_testing < 0) disable_auto_testing = 0;
+        if (enable_compilation < 0) enable_compilation = 0;
+        if (manual_checking < 0) manual_checking = 0;
+        if (check_presentation < 0) check_presentation = 0;
+        if (use_stdin < 0) use_stdin = 0;
+        if (combined_stdin < 0) combined_stdin = 0;
+        if (use_stdout < 0) use_stdout = 0;
+        if (combined_stdout < 0) combined_stdout = 0;
+        if (disable_stderr < 0) disable_stderr = 0;
+        if (ignore_exit_code < 0) ignore_exit_code = 0;
+        if (ignore_term_signal < 0) ignore_term_signal = 0;
+    } else {
+        i = prob_id;
+        if (i >= phr->ss->prob_a) FAIL(SSERV_ERR_INVALID_PARAMETER);
+        prob = phr->ss->probs[i];
+        if (!prob) FAIL(SSERV_ERR_INVALID_PARAMETER);
+        if (disable_testing < 0) disable_testing = -1;
+        if (disable_auto_testing < 0) disable_auto_testing = -1;
+        if (enable_compilation < 0) enable_compilation = -1;
+        if (manual_checking < 0) manual_checking = -1;
+        if (check_presentation < 0) check_presentation = -1;
+        if (use_stdin < 0) use_stdin = -1;
+        if (combined_stdin < 0) combined_stdin = -1;
+        if (use_stdout < 0) use_stdout = -1;
+        if (combined_stdout < 0) combined_stdout = -1;
+        if (disable_stderr < 0) disable_stderr = -1;
+        if (ignore_exit_code < 0) ignore_exit_code = -1;
+        if (ignore_term_signal < 0) ignore_term_signal = -1;
+    }
+
+    if (!retval && phr->ss) {
+        prob->disable_testing = disable_testing;
+        prob->disable_auto_testing = disable_auto_testing;
+        prob->enable_compilation = enable_compilation;
+        prob->manual_checking = manual_checking;
+        prob->check_presentation = check_presentation;
+        prob->use_stdin = use_stdin;
+        prob->combined_stdin = combined_stdin;
+        MOVESTR(input_file);
+        prob->use_stdout = use_stdout;
+        prob->combined_stdout = combined_stdout;
+        MOVESTR(output_file);
+        prob->disable_stderr = disable_stderr;
+        prob->ignore_exit_code = ignore_exit_code;
+        prob->ignore_term_signal = ignore_term_signal;
+        MOVESTR(start_cmd);
+        MOVEENV(start_env);
+        prob->run_count = run_count;
+        MOVESTR(interactor_runs);
+        MOVESTR(checker_protocol);
+        MOVEENV(checker_args);
+        MOVEENV(interactor_args);
+    }
+
+cleanup:;
+    fclose(msg_f); msg_f = NULL;
+%>
+{
+    "input" : {
+    },
+    "retval" : <s:v value="retval" />,
+    "messages" : "<s:v value="msg_s" json="yes" checkExpr="" />"
+}
+<%
+    html_armor_free(&ab);
+    xfree(msg_s);
+    xfree(input_file);
+    xfree(output_file);
+    xfree(start_cmd);
+    sarray_free(start_env);
+    xfree(interactor_runs);
+    xfree(checker_protocol);
+    sarray_free(checker_args);
+    sarray_free(interactor_args);
+    /* The form reports validation errors in the JSON retval above. */
+    retval = 0;
+%>

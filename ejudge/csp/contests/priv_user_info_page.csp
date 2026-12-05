@@ -1,0 +1,560 @@
+<%
+%><%@include "priv_includes.csp"
+%><%
+#include "ejudge/team_extra.h"
+#include "ejudge/xuser_plugin.h"
+#include "ejudge/content_plugin.h"
+%><%@set getter_name = "csp_get_priv_user_info_page"
+%><%@set ac_prefix = "NEW_SRV_ACTION_"
+%><%@set err_prefix = "NEW_SRV_ERR_"
+%><%@page csp_view_priv_user_info_page(PageInterface *pg, FILE *log_f, FILE *out_f, struct http_request_info *phr)
+%><%@include "priv_stdvars.csp"
+%><%
+    // variables...
+    const struct section_global_data *global = cs->global;
+    struct teamdb_export u_info;
+    const struct team_extra *u_extra = 0;
+    const struct team_warning *cur_warn = 0;
+    int flags, pages_total;
+    int runs_num = 0, clars_num = 0;
+    size_t clars_total = 0, runs_total = 0;
+    const struct userlist_user *u = 0;
+    const struct userlist_contest *uc = 0;
+    int allowed_edit = 0, needed_cap = 0, init_value, i;
+    struct userlist_user_info *ui = 0;
+    int view_user_id = 0;
+    const unsigned char *title = NULL;
+    int enable_main_menu = 0;
+    unsigned char avatar_url[1024];
+    int reg_status = 0;
+    unsigned char *submit_blocks = NULL;
+
+    avatar_url[0] = 0;
+
+%><s:read var="view_user_id" required="yes" name="user_id" error="inv-user-id" /><%
+    if (!teamdb_lookup(cs->teamdb_state, view_user_id))
+        FAIL(NEW_SRV_ERR_INV_USER_ID);
+
+    if (opcaps_check(phr->caps, OPCAP_GET_USER) < 0)
+        FAIL(NEW_SRV_ERR_PERMISSION_DENIED);
+
+    info("audit:%s:%d:%d:%d", phr->action_str, phr->user_id, phr->contest_id, view_user_id);
+
+    // initialization
+    teamdb_export_team(cs->teamdb_state, view_user_id, &u_info);
+    if (cs->xuser_state) {
+        u_extra = cs->xuser_state->vt->get_entry(cs->xuser_state, view_user_id);
+    }
+    run_get_team_usage(cs->runlog_state, view_user_id, &runs_num, &runs_total);
+    clar_get_user_usage(cs->clarlog_state,view_user_id, &clars_num, &clars_total);
+    pages_total = run_get_total_pages(cs->runlog_state, view_user_id);
+    flags = teamdb_get_flags(cs->teamdb_state, view_user_id);
+    reg_status = teamdb_get_status(cs->teamdb_state, view_user_id);
+    u = u_info.user;
+    if (u) uc = userlist_get_user_contest(u, phr->contest_id);
+    if (u) ui = u->cnts0;
+    submit_blocks = alloca(cs->max_prob + 1);
+    if (serve_get_user_submit_blocks(cs, view_user_id, submit_blocks, cs->max_prob + 1) < 0)
+        FAIL(NEW_SRV_ERR_OPERATION_FAILED);
+
+    if (cnts && cnts->enable_avatar > 0 && ui && ui->avatar_id && ui->avatar_id[0]) {
+        struct content_loaded_plugin *cp = content_plugin_get(phr->extra, phr->cnts, phr->config, NULL);
+        int content_enabled = 0;
+        if (cp) {
+            content_enabled = cp->iface->is_enabled(cp->data, phr->cnts);
+        }
+        if (content_enabled) {
+            cp->iface->get_url(cp->data, avatar_url, sizeof(avatar_url),
+                               phr->cnts, ui->avatar_id, ui->avatar_suffix);
+        } else {
+            snprintf(avatar_url, sizeof(avatar_url), "%s?SID=%llx&key=%s&action=%d",
+                     phr->self_url, phr->session_id, ui->avatar_id, NEW_SRV_ACTION_GET_AVATAR);
+        }
+    }
+
+    l10n_setlocale(phr->locale_id);
+    title = _("Details for user ");
+%><%@include "priv_header.csp"
+%>
+</div>
+
+<ul>
+    <li><s:a ac="main-page"><s:_>Main page</s:_></s:a></li>
+    <li><s:a ac="view-users-new-page"><s:_>View regular users</s:_></s:a></li>
+<%
+    if (phr->role == USER_ROLE_ADMIN) {
+%>
+    <li><s:a ac="view-reg-pwds"><s:_>View registration passwords</s:_></s:a></li>
+<%    if (!cnts->disable_team_password) { %>
+    <li><s:a ac="view-cnts-pwds"><s:_>View contest passwords</s:_></s:a></li>
+<%    } %>
+<%
+    }
+%>
+</ul>
+
+<% if (cnts && cnts->enable_avatar > 0) { %>
+<table class="b1 table-b1 table-users t-left">
+  <tr>
+    <td class="b1 userpic">
+<% if (avatar_url[0]) { %>
+      <img src="<s:v value="avatar_url" escape="no" />" alt="avatar" />
+<% } else { %>
+      &nbsp;
+<% } %>
+    </td>
+<%
+  if (phr->role == USER_ROLE_ADMIN) {
+%>
+    <td class="b1">
+      <s:form enctype="multipart/form-data">
+        <s:hidden name="other_user_id" value="view_user_id" />
+        <input class="avatar-file" type="file" name="img_file" /><br/>
+        <s:submit ac="upload-avatar" text="Upload" />
+      </s:form>
+    </td>
+    <td class="b1">
+      <s:form enctype="multipart/form-data">
+        <s:hidden name="other_user_id" value="view_user_id" />
+        <s:submit ac="delete-avatar" /><br/>
+        <s:submit ac="confirm-avatar" />
+      </s:form>
+    </td>
+<%
+  }
+%>
+  </tr>
+</table>
+<% } %>
+
+<table>
+<tr><td><s:_>User Id</s:_>:</td><td><s:v value="view_user_id" /></td><td>&nbsp;</td><td>&nbsp;</td></tr>
+<tr><td><s:_>User Login</s:_>:</td><td><tt><s:v value="u_info.login" /></tt></td><td>&nbsp;</td><td>&nbsp;</td></tr>
+<tr><td><s:_>User Name</s:_>:</td><td><% if (u_info.name && *u_info.name) { %><s:v value="u_info.name" /><% } else { %><i><s:_>Not set</s:_></i><% } %></td><td>&nbsp;</td><td>&nbsp;</td></tr>
+<tr><td><s:_>Registration time</s:_>:</td><td><% if (uc && uc->create_time > 0) { %><s:v value="uc->create_time" /><% } else { %>&nbsp;<% } %></td><td>&nbsp;</td><td>&nbsp;</td></tr>
+<tr><td><s:_>Last login time</s:_>:</td><td><% if (ui && ui->last_login_time > 0) { %><s:v value="ui->last_login_time" /><% } else { %>&nbsp;<% } %></td><td>&nbsp;</td><td>&nbsp;</td></tr>
+<% if (/*opcaps_check(phr->caps, OPCAP_GENERATE_TEAM_PASSWORDS) >= 0*/ 1) { %>
+<tr><td><s:_>Registration password</s:_>:</td><td><%
+    if (u && !u->passwd) {
+%><i><s:_>Not set</s:_></i><%
+    } else if (u && u->passwd_method != USERLIST_PWD_PLAIN) {
+%><i><s:_>Changed by user</s:_></i><%
+    } else if (u) {
+%><i>Unchanged by user</i><%
+    }
+%><td>&nbsp;</td><td>&nbsp;</td></tr>
+<% if (!cnts->disable_team_password) { %>
+<tr><td><s:_>Contest password</s:_>:</td><td><%
+      if (ui && !ui->team_passwd) {
+%><i><s:_>Not set</s:_></i><%
+      } else if (ui && ui->team_passwd_method != USERLIST_PWD_PLAIN) {
+%><i><s:_>Changed by user</s:_></i> <%
+      } else if (ui) {
+%><i>Unchanged by user</i><%
+      } else {
+%>&nbsp;<%
+      }
+%>
+<% } %>
+<% } %>
+
+<%
+  allowed_edit = 0;
+  if (u) {
+    if (u->is_privileged) {
+      if ((flags & TEAM_BANNED)) needed_cap = OPCAP_PRIV_CREATE_REG;
+      else needed_cap = OPCAP_PRIV_DELETE_REG;
+    } else {
+      if ((flags & TEAM_BANNED)) needed_cap = OPCAP_CREATE_REG;
+      else needed_cap = OPCAP_DELETE_REG;
+    }
+    if (opcaps_check(phr->caps, needed_cap) >= 0) allowed_edit = 1;
+  }
+%>
+<%
+  if (allowed_edit) {
+%>
+<s:form>
+<s:hidden name="user_id" value="view_user_id" />
+<%  } %>
+<tr><td><s:_>Status</s:_>:</td><td>
+        <select name="status">
+          <s:option value="0" selectedExpr="reg_status == 0">OK</s:option>
+          <s:option value="1" selectedExpr="reg_status == 1">Pending</s:option>
+          <s:option value="2" selectedExpr="reg_status == 2">Rejected</s:option>
+        </select>
+</td></td><td>&nbsp;</td><td><%
+  if (allowed_edit) {
+%><s:submit ac="user-change-status-2" /><%
+  } else {
+%>&nbsp;<%
+  }
+%></td>
+</tr>
+<%  if (allowed_edit) { %>
+</s:form>
+<%  } %>
+
+<tr><td><s:_>Privileged?</s:_>:</td><td><s:vb value="u &amp;&amp; u->is_privileged" /></td><td>&nbsp;</td><td>&nbsp;</td></tr>
+<%
+  // invisible, locked, banned status and change buttons
+  // to make invisible EDIT_REG is enough for all users
+  // to ban or lock DELETE_PRIV_REG required for privileged users
+  allowed_edit = 0;
+  if (opcaps_check(phr->caps, OPCAP_EDIT_REG) >= 0) allowed_edit = 1;
+  if (allowed_edit) {
+%>
+<s:form>
+<s:hidden name="user_id" value="view_user_id" />
+<%  } %>
+
+<tr><td><s:_>Invisible?</s:_>:</td><td><s:vb value="flags &amp; TEAM_INVISIBLE" /></td><td>&nbsp;</td><td><%
+  if(allowed_edit) {
+    if (flags & TEAM_INVISIBLE) {
+%><s:submit ac="toggle-visibility" label="Make visible" /><%
+    } else {
+%><s:submit ac="toggle-visibility" label="Make invisible" /><%
+    }
+  } else {
+%>&nbsp;<%
+  }
+%></td></tr>
+<%  if (allowed_edit) { %>
+</s:form>
+<%  } %>
+
+<%
+  allowed_edit = 0;
+  if (u) {
+    if (u->is_privileged) {
+      if ((flags & TEAM_BANNED)) needed_cap = OPCAP_PRIV_CREATE_REG;
+      else needed_cap = OPCAP_PRIV_DELETE_REG;
+    } else {
+      if ((flags & TEAM_BANNED)) needed_cap = OPCAP_CREATE_REG;
+      else needed_cap = OPCAP_DELETE_REG;
+    }
+    if (opcaps_check(phr->caps, needed_cap) >= 0) allowed_edit = 1;
+  }
+  if (allowed_edit) {
+%>
+<s:form>
+<s:hidden name="user_id" value="view_user_id" />
+<%  } %>
+<tr><td><s:_>Banned?</s:_>:</td><td><s:vb value="flags &amp; TEAM_BANNED" /></td><td>&nbsp;</td><td><%
+  if(allowed_edit) {
+    if ((flags & TEAM_BANNED)) {
+%><s:submit ac="toggle-ban" label="Remove ban" /><%
+    } else {
+%><s:submit ac="toggle-ban" label="Ban" /><%
+    }
+  } else {
+%>&nbsp;<%
+  }
+%></td></tr>
+<%  if (allowed_edit) { %>
+</s:form>
+<%  } %>
+
+<%
+  allowed_edit = 0;
+  if (u) {
+    if (u->is_privileged) {
+      if ((flags & TEAM_LOCKED)) needed_cap = OPCAP_PRIV_CREATE_REG;
+      else needed_cap = OPCAP_PRIV_DELETE_REG;
+    } else {
+      if ((flags & TEAM_LOCKED)) needed_cap = OPCAP_CREATE_REG;
+      else needed_cap = OPCAP_DELETE_REG;
+    }
+    if (opcaps_check(phr->caps, needed_cap) >= 0) allowed_edit = 1;
+  }
+  if (allowed_edit) {
+%>
+<s:form>
+<s:hidden name="user_id" value="view_user_id" />
+<% } %>
+<tr><td><s:_>Locked?</s:_>:</td><td><s:vb value="flags &amp; TEAM_LOCKED" /></td><td>&nbsp;</td><td><%
+  if(allowed_edit) {
+    if ((flags & TEAM_LOCKED)) {
+%><s:submit ac="toggle-lock" label="Unlock" /><%
+    } else {
+%><s:submit ac="toggle-lock" label="Lock" /><%
+    }
+  } else {
+%>&nbsp;<%
+  }
+%></td></tr>
+<%  if (allowed_edit) { %>
+</s:form>
+<%  } %>
+
+<%  allowed_edit = 0;
+  if (u) {
+    if (u->is_privileged) {
+      if ((flags & TEAM_INCOMPLETE)) needed_cap = OPCAP_PRIV_CREATE_REG;
+      else needed_cap = OPCAP_PRIV_DELETE_REG;
+    } else {
+      if ((flags & TEAM_INCOMPLETE)) needed_cap = OPCAP_CREATE_REG;
+      else needed_cap = OPCAP_DELETE_REG;
+    }
+    if (opcaps_check(phr->caps, needed_cap) >= 0) allowed_edit = 1;
+  }
+%>
+<%
+  if (allowed_edit) {
+%>
+<s:form>
+<s:hidden name="user_id" value="view_user_id" />
+<%  } %>
+<tr><td><s:_>Incomplete?</s:_>:</td><td><s:vb value="flags &amp; TEAM_INCOMPLETE" /></td><td>&nbsp;</td><td><%
+  if(allowed_edit) {
+    if ((flags & TEAM_INCOMPLETE)) {
+%><s:submit ac="toggle-incompleteness" label="Clear" /><%
+    } else {
+%><s:submit ac="toggle-incompleteness" label="Set" /><%
+    }
+  } else {
+%>&nbsp;<%
+  }
+%></td></tr>
+<%  if (allowed_edit) { %>
+</s:form>
+<% } %>
+
+<tr><td><s:_>Disqualified?</s:_>:</td><td><s:vb value="flags &amp; TEAM_DISQUALIFIED" /></td><td>&nbsp;</td><td>&nbsp;</td></tr>
+
+<%  allowed_edit = 0;
+  if (u) {
+    if (u->is_privileged) {
+      if ((flags & TEAM_PRIVILEGED)) needed_cap = OPCAP_PRIV_CREATE_REG;
+      else needed_cap = OPCAP_PRIV_DELETE_REG;
+    } else {
+      if ((flags & TEAM_PRIVILEGED)) needed_cap = OPCAP_CREATE_REG;
+      else needed_cap = OPCAP_DELETE_REG;
+    }
+    if (opcaps_check(phr->caps, needed_cap) >= 0) allowed_edit = 1;
+  }
+%>
+<%
+  if (allowed_edit) {
+%>
+<s:form>
+<s:hidden name="user_id" value="view_user_id" />
+<%  } %>
+<tr><td><s:_>Privileged?</s:_>:</td><td><s:vb value="flags &amp; TEAM_PRIVILEGED" /></td><td>&nbsp;</td><td><%
+  if(allowed_edit) {
+    if ((flags & TEAM_PRIVILEGED)) {
+%><s:submit ac="toggle-privileged" label="Clear" /><%
+    } else {
+%><s:submit ac="toggle-privileged" label="Set" /><%
+    }
+  } else {
+%>&nbsp;<%
+  }
+%></td></tr>
+<%  if (allowed_edit) { %>
+</s:form>
+<% } %>
+
+<%  allowed_edit = 0;
+  if (u) {
+    if (u->is_privileged) {
+      if ((flags & TEAM_REG_READONLY)) needed_cap = OPCAP_PRIV_CREATE_REG;
+      else needed_cap = OPCAP_PRIV_DELETE_REG;
+    } else {
+      if ((flags & TEAM_REG_READONLY)) needed_cap = OPCAP_CREATE_REG;
+      else needed_cap = OPCAP_DELETE_REG;
+    }
+    if (opcaps_check(phr->caps, needed_cap) >= 0) allowed_edit = 1;
+  }
+%>
+<%
+  if (allowed_edit) {
+%>
+<s:form>
+<s:hidden name="user_id" value="view_user_id" />
+<%  } %>
+<tr><td><s:_>Reg. read-only?</s:_>:</td><td><s:vb value="flags &amp; TEAM_REG_READONLY" /></td><td>&nbsp;</td><td><%
+  if(allowed_edit) {
+    if ((flags & TEAM_REG_READONLY)) {
+%><s:submit ac="toggle-reg-readonly" label="Clear" /><%
+    } else {
+%><s:submit ac="toggle-reg-readonly" label="Set" /><%
+    }
+  } else {
+%>&nbsp;<%
+  }
+%></td></tr>
+<%  if (allowed_edit) { %>
+</s:form>
+<% } %>
+
+<tr><td><s:_>Number of Runs</s:_>:</td><td><s:v value="runs_num" /></td><td>&nbsp;</td><td>&nbsp;</td></tr>
+<tr><td><s:_>Total size of Runs</s:_>:</td><td><s:v value="runs_total" /></td><td>&nbsp;</td><td>&nbsp;</td></tr>
+<tr><td><s:_>Number of Clars</s:_>:</td><td><s:v value="clars_num" /></td><td>&nbsp;</td><td>&nbsp;</td></tr>
+<tr><td><s:_>Total size of Clars</s:_>:</td><td><s:v value="clars_total" /></td><td>&nbsp;</td><td>&nbsp;</td></tr>
+<tr><td><s:_>Number of printed pages</s:_>:</td><td><s:v value="pages_total" /></td><td>&nbsp;</td><td>&nbsp;</td></tr>
+
+<%  if (global->contestant_status_num > 0) {
+    // contestant status is editable when OPCAP_EDIT_REG is set
+    allowed_edit = 0;
+    if (opcaps_check(phr->caps, OPCAP_EDIT_REG) >= 0) allowed_edit = 1;
+%>
+<%    if (allowed_edit) { %>
+<s:form>
+<s:hidden name="user_id" value="view_user_id" />
+<%    } %>
+<tr><td><s:_>Status</s:_>:</td><td><%
+    init_value = 0;
+    if (!u_extra) {
+%>N/A<%
+    } else if (u_extra->status < 0
+               || u_extra->status >= global->contestant_status_num) {
+%><s:v value="u_extra->status" /> - ???<%
+    } else {
+%><s:v value="u_extra->status" /> - <s:v value="global->contestant_status_legend[u_extra->status]" /><%
+      init_value = u_extra->status;
+    }
+%></td><%
+    if (allowed_edit) {
+%><td><s:select name="status"><%
+      for (i = 0; i < global->contestant_status_num; i++) {
+%><s:option value="i" selectedExpr="i == init_value"><s:v value="i" /> - <s:v value="global->contestant_status_legend[i]" /></s:option><%
+      }
+%></s:select></td><td><s:submit ac="user-change-status" /></td><%
+    } else {
+%><td>&nbsp;</td><td>&nbsp;</td><%
+    }
+%></tr>
+<%    if (allowed_edit) { %>
+</s:form>
+<%    } %>
+<%  } %>
+
+<%
+  i = 0;
+  if (u_extra) i = u_extra->warn_u;
+%><tr><td><s:_>Number of warnings</s:_>:</td><td><s:v value="i" /></td><td>&nbsp;</td><td>&nbsp;</td></tr>
+</table>
+
+<%
+  if (phr->role == USER_ROLE_ADMIN
+      && opcaps_check(phr->caps, (u && u->is_privileged) || (flags & TEAM_PRIVILEGED)
+                               ? OPCAP_PRIV_EDIT_REG : OPCAP_EDIT_REG) >= 0) {
+%>
+<h2><s:_>Submission access by problem</s:_></h2>
+<table class="b1">
+  <tr><th class="b1"><s:_>Problem</s:_></th><th class="b1"><s:_>Action</s:_></th></tr>
+<%
+    for (i = 1; i <= cs->max_prob; ++i) {
+      if (!cs->probs[i]) continue;
+%>
+  <tr><td class="b1"><s:v value="cs->probs[i]->short_name" />
+    <s:v value="cs->probs[i]->long_name" checkExpr="" /></td><td class="b1">
+    <s:form>
+      <s:hidden name="user_id" value="view_user_id" />
+      <s:hidden name="prob_id" value="i" />
+<%    if (submit_blocks[i]) { %>
+      <s:hidden name="blocked" value="0" checkExpr=">= 0" />
+      <s:submit ac="user-problem-submit" label="Unblock submissions" />
+<%    } else { %>
+      <s:hidden name="blocked" value="1" />
+      <s:submit ac="user-problem-submit" label="Block submissions" />
+<%    } %>
+    </s:form>
+  </td></tr>
+<%  } %>
+</table>
+<% } %>
+
+<%
+  if (phr->role == USER_ROLE_ADMIN) {
+%>
+
+<s:form>
+<s:hidden name="user_id" value="view_user_id" />
+<p><s:submit ac="print-user-protocol" />
+</s:form>
+
+<s:form>
+<s:hidden name="user_id" value="view_user_id" />
+<p><s:submit ac="print-user-full-protocol" />
+</s:form>
+
+<s:form>
+<s:hidden name="user_id" value="view_user_id" />
+<p><s:submit ac="print-ufc-protocol" />
+</s:form>
+
+<%
+  }
+%>
+
+<%
+  if (!u_extra || !u_extra->warn_u) {
+%><h2><s:_>No warnings</s:_></h2><%
+  } else {
+%><h2><s:_>Warnings</s:_></h2>
+<%    for (i = 0; i < u_extra->warn_u; i++) {
+      if (!(cur_warn = u_extra->warns[i])) continue;
+%><h3>Warning <s:v value="i + 1" />: issued: <s:v value="cur_warn->date" />: issued by: <s:v value="teamdb_get_login(cs->teamdb_state, cur_warn->issuer_id)" /> (<s:v value="cur_warn->issuer_id" />), issued from: <s:v value="cur_warn->issuer_ip" /></h3>
+
+<p><s:_>Warning text for the user</s:_>:\n<pre><s:v value="cur_warn->text" /></pre>
+<p><s:_>Judge's comment</s:_>:\n<pre><s:v value="cur_warn->comment" /></pre>
+<%    } %>
+<%  } %>
+
+<%  if (opcaps_check(phr->caps, OPCAP_EDIT_REG) >= 0) { %>
+<h2><s:_>Issue a warning</s:_></h2>
+<s:form>
+<s:hidden name="user_id" value="view_user_id" />
+<p><s:_>Warning explanation for the user (mandatory)</s:_>:<br/>
+<p><textarea name="warn_text" rows="5" cols="60"></textarea></p>
+<p><s:_>Comment for other judges (optional)</s:_>:<br/>
+<p><textarea name="warn_comment" rows="5" cols="60"></textarea></p>
+<p><s:submit ac="issue-warning" /></p>
+</s:form>
+<%  } %>
+
+<%  if (opcaps_check(phr->caps, OPCAP_EDIT_REG) >= 0) { %>
+
+<h2><s:_>Disqualify user</s:_></h2>
+<s:form>
+<s:hidden name="user_id" value="view_user_id" />
+<p><s:_>Disqualification explanation</s:_>:<br/>
+<p><textarea name="disq_comment" rows="5" cols="60"><% if (u_extra && u_extra->disq_comment) { %><s:v value="u_extra->disq_comment" /><% } %></textarea></p>
+
+<table class="b0"><tr><td class="b0"><%
+  if ((flags & TEAM_DISQUALIFIED)) {
+%><s:submit ac="set-disqualification" label="Edit comment" /><%
+  } else {
+%><s:submit ac="set-disqualification" label="Disqualify" /><%
+  }
+%></td><%
+  if ((flags & TEAM_DISQUALIFIED)) {
+%><td class="b0"><s:submit ac="clear-disqualification" /></td><%
+  }
+%></tr></table>
+</s:form>
+<%  } %>
+
+<%
+  if (phr->role == USER_ROLE_ADMIN) {
+%>
+
+<h2>Impersonate User</h2>
+
+<s:url name="EnterContestUrl" ac="enter-contest">
+    <s:param name="other_user_id" value="view_user_id" />
+</s:url>
+<p><s:a url="EnterContestUrl" target="_blank">Open as this user</s:a></p>
+
+<%
+  }
+%>
+
+<%@include "priv_footer.csp"
+%><%
+cleanup:
+  l10n_resetlocale();
+  html_armor_free(&ab);
+%>

@@ -1,0 +1,131 @@
+/* Copyright (C) 2026 Ejudge fork contributors. */
+/* Modified by Artem Mirijanyan. */
+/* Distributed under the GNU GPL, version 2 or any later version. */
+
+body.jplag-page {
+	margin: 0;
+	padding: 0;
+}
+
+body.jplag-page #main-cont {
+	display: block;
+	min-width: 0;
+	padding: 12px;
+}
+
+body.jplag-page #container {
+	min-width: 0;
+	max-width: 1250px;
+	width: auto;
+	margin: 0 auto;
+	padding: 0 16px 16px;
+	box-sizing: border-box;
+}
+
+body.jplag-page #header {
+	display: grid;
+	grid-template-columns: 100px minmax(0, 1fr);
+	grid-template-areas: "logo title" "logo nav";
+	align-items: center;
+	gap: 12px 20px;
+	height: auto;
+	padding: 12px 16px;
+	margin: 0 -16px 16px;
+}
+
+body.jplag-page #logo {
+	grid-area: logo;
+	display: block;
+	margin: 0;
+}
+
+body.jplag-page #logo img {
+	display: block;
+	width: 100px;
+	height: 100px;
+	object-fit: contain;
+}
+
+body.jplag-page #header h1 {
+	grid-area: title;
+	position: static;
+	display: block;
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+body.jplag-page #main-menu {
+	grid-area: nav;
+	position: static;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	min-width: 0;
+	height: auto;
+	margin: 0;
+}
+
+body.jplag-page #main-menu ul {
+	margin: 0;
+	padding: 0;
+}
+
+body.jplag-page fieldset {
+	min-width: 0;
+	margin: 6px 0;
+}
+
+body.jplag-page input, body.jplag-page select {
+	max-width: 100%;
+	box-sizing: border-box;
+}
+
+body.jplag-page h2, body.jplag-page h3, body.jplag-page p {
+	overflow-wrap: anywhere;
+}
+
+body.jplag-page .jplag-language {
+	margin: 4px 0;
+}
+
+body.jplag-page .jplag-diagnostic {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	max-height: 20em;
+	overflow-y: auto;
+}
+
+body.jplag-page .jplag-warning {
+	color: #8a3500;
+}
+
+body.jplag-page .jplag-edit-review {
+	max-width: 100%;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
+body.jplag-page fieldset p {
+	margin: 6px 0;
+}
+
+@media (max-width: 600px) {
+	body.jplag-page #header {
+		grid-template-columns: 60px minmax(0, 1fr);
+		gap: 10px;
+	}
+
+	body.jplag-page #logo img {
+		width: 60px;
+		height: 60px;
+	}
+
+	body.jplag-page #header h1 {
+		font-size: 16px;
+	}
+
+	body.jplag-page #main-menu ul li a {
+		padding-left: 10px;
+		padding-right: 10px;
+	}
+}

@@ -1,0 +1,89 @@
+#! /bin/bash
+# Copyright (c) 2003-2026 Alexander Chernov <cher@ejudge.ru>
+# Modified by Artem Mirijanyan.
+
+# This is a `compilation' script for the Python language.
+# The idea is to append "#!${PYTHONPATH}" string
+# to the beginning of the file.
+# Usage: python3 <input> <output>
+
+# using EJUDGE_FLAGS we may pass additional flags
+
+LANG_CONFIG_DIR="@lang_config_dir@"
+THIS_LANGUAGE="pypy3"
+[ "${EJUDGE_LANG_CONFIG}" = "" ] && EJUDGE_LANG_CONFIG="${LANG_CONFIG_DIR}/${THIS_LANGUAGE}.cfg"
+
+if [ -f "${LANG_CONFIG_DIR}/${THIS_LANGUAGE}.env" ]
+then
+  . "${LANG_CONFIG_DIR}/${THIS_LANGUAGE}.env"
+fi
+
+if [ -f "${EJUDGE_LANG_CONFIG}" ]
+then
+  . "${EJUDGE_LANG_CONFIG}"
+else
+  version="unknown"
+  PYTHONPATH="/usr/local/bin/pypy3"
+fi
+
+if [ x"${version}" = x ]
+then
+  echo "This language is not supported." >&2
+  exit 1
+fi
+
+if [ "${EJUDGE_BUILD_SCRIPT}" != "" ]
+then
+    export EJUDGE_LANGUAGE="${THIS_LANGUAGE}"
+    export EJUDGE_COMPILER="${PYTHONPATH}"
+    exec "${EJUDGE_BUILD_SCRIPT}" $@
+fi
+
+if [ "${EJUDGE_OPT_BUILD_SCRIPT}" != "" -a -x "${EJUDGE_OPT_BUILD_SCRIPT}" ]
+then
+    export EJUDGE_LANGUAGE="${THIS_LANGUAGE}"
+    export EJUDGE_COMPILER="${PYTHONPATH}"
+    exec "${EJUDGE_OPT_BUILD_SCRIPT}" $@
+fi
+
+if [ x"${EJUDGE_EXE_PROPERTIES}" = x1 ]
+then
+    extra_args=""
+    if [ "${EJUDGE_RUN_FLAGS}" != "" ]
+    then
+        for x in ${EJUDGE_RUN_FLAGS}
+        do
+            extra_args="$extra_args",'"'$x'"'
+        done
+    fi
+    if [ x"${EJUDGE_ARCHIVE}" = x1 ]
+    then
+        if [ x"${EJUDGE_SOLUTION_FILE}" = x ]
+        then
+            echo "EJUDGE_SOLUTION_FILE must be specified" >&2
+            exit 1
+        fi
+        if [ x"${EJUDGE_START_FILE}" = x ]
+        then
+            echo "EJUDGE_START_FILE must be specified" >&2
+            exit 1
+        fi
+        mv "$1" "${EJUDGE_SOLUTION_FILE}.py"
+        tar cfz "$2" .
+        echo '{ "is_archive": true, "start_cmd": "'${PYTHONPATH}'", "start_args": ["'${PYTHONPATH}'"'${extra_args}',"'${EJUDGE_START_FILE}'.py"] }' > "$3"
+        exit 0
+    fi
+
+    prop_file="$3"
+    echo '{ "start_cmd": "'${PYTHONPATH}'", "start_args": ["'${PYTHONPATH}'"'${extra_args}']}' > "$prop_file"
+    cp -p "$1" "$2"
+    chmod +x "$2"
+    exit 0
+fi
+
+echo "#! ${PYTHONPATH}" > $2
+echo "# coding: utf-8" >> $2
+echo >> $2
+cat $1 >> $2
+chmod +x $2
+exit 0

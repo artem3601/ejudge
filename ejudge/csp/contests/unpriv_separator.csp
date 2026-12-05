@@ -1,0 +1,6 @@
+</div>
+</div>
+<% { const unsigned char *contest_logo_url = ns_get_contest_logo_url(cnts); %>
+<div id="l11"><img src="<s:v value="contest_logo_url" />" alt="logo"/></div>
+<% } %>
+<div id="l13">

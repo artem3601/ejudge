@@ -1,0 +1,203 @@
+<div id="main-menu">
+<ul>
+
+<%
+  if (cnts && cs && cnts->exam_mode <= 0) {
+    // reg data edit
+    if (cnts->allow_reg_data_edit > 0
+        && contests_check_register_ip_2(cnts, &phr->ip, phr->ssl_flag) > 0
+        && (cnts->reg_deadline <= 0 || cs->current_time < cnts->reg_deadline)) {
+%><li><div class="contest_actions_item"><s:a class="menu" script="register" ac="main-page"><s:_>Registration</s:_></s:a></div></li>
+<%
+    }
+%>
+<%
+  }
+%>
+
+<%
+  if (phr->action != NEW_SRV_ACTION_MAIN_PAGE) {
+%><li><div class="contest_actions_item" id="ej-nav-info"><s:a class="menu" ac="main-page"><%
+  } else {
+%><li class="current"><div class="contest_actions_item"><%
+ } if (cnts && cnts->exam_mode) {
+%><s:_>Instructions</s:_><%
+  } else {
+%><s:_>Info</s:_><%
+  }
+%><%
+  if (phr->action != NEW_SRV_ACTION_MAIN_PAGE) {
+%></s:a><%
+  }
+%></div></li><%
+  if (cnts && start_time > 0 && (cnts->exam_mode <= 0 || stop_time > 0)) {
+%><%
+    if (phr->action != NEW_SRV_ACTION_VIEW_PROBLEM_SUMMARY) {
+%><li><div class="contest_actions_item" id="ej-nav-summary"><s:a class="menu" ac="view-problem-summary"><%
+    } else {
+%><li class="current"><div class="contest_actions_item"><%
+    }
+%><s:_>Summary</s:_><%
+    if (phr->action != NEW_SRV_ACTION_VIEW_PROBLEM_SUMMARY) {
+%></s:a><%
+    }
+%></div></li><%
+  }
+%><%
+  if (global && start_time > 0 && stop_time <= 0 && cnts->problems_url) {
+//      && (stop_time <= 0 || cnts->problems_url)
+//      && (global->problem_navigation <= 0 || cnts->problems_url)) {
+%><li><div class="contest_actions_item"><%
+    if (phr->action != NEW_SRV_ACTION_VIEW_PROBLEM_STATEMENTS) {
+      if (cnts->problems_url) {
+%><a class="menu" href="<s:v value="cnts->problems_url" escape="false" />" target="_blank"><s:_>Statements</s:_></a><%
+      } else {
+%><s:a class="menu" ac="view-problem-statements"><s:_>Statements</s:_></s:a><%
+      }
+    } else {
+%><s:_>Statements</s:_><%
+    }
+%></div></li><%
+  }
+%><%
+  if (global && start_time > 0 && stop_time <= 0 && global->problem_navigation <= 0) {
+%><%
+    if (phr->action != NEW_SRV_ACTION_VIEW_PROBLEM_SUBMIT) {
+%><li><div class="contest_actions_item"><s:a class="menu" ac="view-problem-submit"><%
+    } else {
+%><li class="current"><div class="contest_actions_item"><%
+    }
+%><s:_>Submit</s:_><%
+    if (phr->action != NEW_SRV_ACTION_VIEW_PROBLEM_SUBMIT) {
+%></s:a><%
+    }
+%></div></li><%
+  }
+%><%
+  int enable_submissions = 0;
+  if (cnts && cs) {
+    if (cs->upsolving_mode) {
+      enable_submissions = 1;
+    } else if (start_time > 0) {
+      if (cnts->exam_mode <= 0 || stop_time > 0) {
+        enable_submissions = 1;
+      }
+    }
+  }
+  if (enable_submissions) {
+%><%
+    if (phr->action != NEW_SRV_ACTION_VIEW_SUBMISSIONS) {
+%><li><div class="contest_actions_item" id="ej-nav-submissions"><s:a class="menu" ac="view-submissions"><%
+    } else {
+%><li class="current"><div class="contest_actions_item"><%
+    }
+%><s:_>Submissions</s:_><%
+    if (phr->action != NEW_SRV_ACTION_VIEW_SUBMISSIONS) {
+%></s:a><%
+    }
+%></div></li><%
+  }
+%><%
+  if (global && start_time > 0 && global->disable_user_standings <= 0) {
+    if (phr->action == NEW_SRV_ACTION_STANDINGS) {
+%><li class="current"><div class="contest_actions_item"><%
+      if (cnts->personal) {
+%><s:_>User standings</s:_><%
+      } else {
+%><s:_>Standings</s:_><%
+      }
+%></div></li><%
+    } else {
+      if (cnts->standings_url) {
+        memset(&tdb, 0, sizeof(tdb));
+        teamdb_export_team(cs->teamdb_state, phr->user_id, &tdb);
+        memset(&fe, 0, sizeof(fe));
+        fe.locale_id = phr->locale_id;
+        fe.sid = phr->session_id;
+        sformat_message(hbuf, sizeof(hbuf), 0,
+                        cnts->standings_url, global, 0, 0, 0, &tdb,
+                        tdb.user, cnts, &fe);
+%><li><div class="contest_actions_item"><a class="menu" href="<s:v value="hbuf" escape="false" />" target="_blank"><%
+        if (cnts->personal) {
+%><s:_>User standings</s:_><%
+        } else {
+%><s:_>Standings</s:_><%
+        }
+%></a></div></li><%
+      } else {
+%><li><div class="contest_actions_item"><s:a class="menu" ac="standings"><%
+        if (cnts->personal) {
+%><s:_>User standings</s:_><%
+        } else {
+%><s:_>Standings</s:_><%
+        }
+%></s:a></div></li><%
+      }
+    }
+  }
+%><%
+  if (global && global->disable_team_clars <= 0 && global->disable_clars <= 0 && start_time > 0
+      && (stop_time <= 0 || (global->appeal_deadline > 0 && cs->current_time < global->appeal_deadline))) {
+%><%
+    if (phr->action != NEW_SRV_ACTION_VIEW_CLAR_SUBMIT) {
+%><li><div class="contest_actions_item"><s:a class="menu" ac="view-clar-submit"><%
+    } else {
+%><li class="current"><div class="contest_actions_item"><%
+    }
+%><s:_>Submit clar</s:_><%
+    if (phr->action != NEW_SRV_ACTION_VIEW_CLAR_SUBMIT) {
+%></s:a><%
+    }
+%></div></li><%
+  }
+%><%
+  if (global && global->disable_clars <= 0) {
+%><%
+    if (phr->action != NEW_SRV_ACTION_VIEW_CLARS) {
+%><li><div class="contest_actions_item"><s:a class="menu" ac="view-clars"><%
+    } else {
+%><li class="current"><div class="contest_actions_item"><%
+    }
+%><s:_>Clars</s:_><%
+    if (phr->action != NEW_SRV_ACTION_VIEW_CLARS) {
+%></s:a><%
+    }
+%></div></li><%
+  }
+%>
+
+<%
+  if (cnts && cs && cnts->exam_mode <= 0) {
+%><%
+    if (phr->action != NEW_SRV_ACTION_VIEW_SETTINGS) {
+%><li><div class="contest_actions_item"><s:a class="menu" ac="view-settings"><%
+    } else {
+%><li class="current"><div class="contest_actions_item"><%
+    }
+%><s:_>Settings</s:_><%
+    if (phr->action != NEW_SRV_ACTION_VIEW_SETTINGS) {
+%></s:a><%
+    }
+%></div></li>
+<%
+  }
+%>
+
+<%
+  if (cnts && phr->login) {
+%><li><div class="contest_actions_item" id="ej-logout"><s:a class="menu" ac="logout"><%
+    if (cnts->exam_mode) {
+%><s:_>Finish session</s:_><%
+    } else {
+%><s:_>Logout</s:_><%
+    }
+%> [<s:v value="phr->login" escape="false" />]</s:a></div></li><%
+  }
+%>
+</ul>
+</div>
+</div></div>
+<% { const unsigned char *contest_logo_url = ns_get_contest_logo_url(cnts); %>
+<div id="l11"><img src="<s:v value="contest_logo_url" />" alt="logo"/></div>
+<% } %>
+<div id="l13">

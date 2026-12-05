@@ -1,0 +1,70 @@
+/* Copyright (C) 2026 Ejudge fork contributors. */
+/* Modified by Artem Mirijanyan. */
+/* Distributed under the GNU GPL, version 2 or any later version. */
+
+.ej-problem-statement {
+	min-width: 0;
+	max-width: 100%;
+	user-select: none;
+	-webkit-user-select: none;
+}
+
+div.ej-problem-statement {
+	width: 100%;
+	max-width: min(100%, calc(100vw - 96px));
+	box-sizing: border-box;
+}
+
+.ej-problem-statement .ej-sample-case {
+	display: block;
+	background-color: #eeeeee;
+	outline: none;
+}
+
+.ej-problem-statement .ej-sample-case-alternate {
+	background-color: #e0e0e0;
+}
+
+.ej-problem-statement #polygon_iframe iframe {
+	display: block;
+	width: 100%;
+	border: 0;
+}
+
+.ej-problem-statement .ej-sample-data {
+	user-select: text;
+	-webkit-user-select: text;
+	max-width: 100%;
+	overflow-x: auto;
+	background-color: #eeeeee;
+}
+
+.ej-problem-statement input, .ej-problem-statement textarea {
+	user-select: text;
+	-webkit-user-select: text;
+}
+
+.ej-problem-statement .ej-sample-tools {
+	display: flex;
+	justify-content: flex-end;
+	margin: 4px 0;
+}
+
+.ej-problem-statement .ej-sample-tools button {
+	font: inherit;
+	font-size: 0.85em;
+	padding: 2px 8px;
+	border: 1px solid #aebed0;
+	border-radius: 3px;
+	background: #f3f7fc;
+	color: #163d69;
+	cursor: pointer;
+}
+
+.ej-problem-statement .ej-sample-tools button:focus-visible {
+	outline: 2px solid #2765a7;
+}
+
+.ej-problem-statement .ej-sample-case-active {
+	background-color: #fffde3;
+}

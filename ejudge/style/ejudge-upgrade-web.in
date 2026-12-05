@@ -1,0 +1,152 @@
+#! /bin/bash
+# Copyright (c) 2008-2026 Alexander Chernov <cher@ejudge.ru>
+# Modified by Artem Mirijanyan.
+
+# This script upgrades the web installation of the ejudge system
+
+prefix="@prefix@"
+exec_prefix="@exec_prefix@"
+bindir="@bindir@"
+datarootdir="@datarootdir@"
+datadir="@datadir@"
+includedir="@includedir@"
+libdir="@libdir@"
+libexecdir="@libexecdir@"
+
+dflt_httpd_cgi_bin_dir="@ac_cv_httpd_cgi_bin_dir@"
+dflt_httpd_htdocs_dir="@ac_cv_httpd_htdocs_dir@"
+style_prefix="@ac_cv_style_prefix@"
+ejudge_cgibindir="@cgibindir@"
+cgi_suffix="@ac_cv_cgi_suffix@"
+
+write_help() {
+    echo "ejudge-upgrade-web: ejudge web upgrade utility"
+    echo "Copyright (c) 2008-2026 Alexander Chernov <cher@ejudge.ru>"
+    echo "Modified by Artem Mirijanyan."
+    echo "usage: ejudge-upgrade-web [HTDOCROOT] [CGIBINDIR]"
+    exit 0
+}
+
+die() {
+    echo "ejudge-upgrade-web:" "$@" 2>&1
+    exit 1
+}
+
+checked_sln() {
+if [ "${copy_mode}" = 1 ]
+then
+    if ! cp -rp "$1" "$2"
+    then
+        die "cannot copy $1 to $2"
+    fi
+else
+    if ! ln -sf "$1" "$2"
+    then
+        die "cannot symlink $1 to $2"
+    fi
+fi
+}
+
+if [ "$1" = "--version" ]; then exec "${bindir}/ejudge-config" --version; fi
+if [ "$1" = "--help" ]; then write_help; fi
+
+copy_mode=0
+if [ "$1" = "--copy" ]; then copy_mode=1; shift; fi
+sandbox_mode=0
+if [ "$1" = "--sandbox" ]; then sandbox_mode=1; shift; fi
+destdir=
+if [ "$1" = "--destdir" ]
+then
+    shift
+    destdir="$1"
+    shift
+fi
+htdocsroot="$1"
+cgibindir="$2"
+
+current_dir=`pwd`
+
+[ "${htdocsroot}" != "" ] || htdocsroot="${dflt_httpd_htdocs_dir}"
+[ "${cgibindir}" != "" ] || cgibindir="${dflt_httpd_cgi_bin_dir}"
+
+if [ "${sandbox_mode}" = 1 ]
+then
+    if ! mkdir -p "${destdir}${htdocsroot}"
+    then
+        die "cannot create ${destdir}${htdocsroot}"
+    fi
+    if ! mkdir -p "${destdir}${cgibindir}"
+    then
+        die "cannot create ${destdir}${cgibindir}"
+    fi
+fi
+
+[ -d "${destdir}${htdocsroot}" ] || die "${destdir}${htdocsroot} is not a directory"
+[ -d "${destdir}${cgibindir}" ] || die "${destdir}${cgibindir} is not a directory"
+
+
+target="${htdocsroot}${style_prefix}"
+
+if [ ! -e "${destdir}${target}" ]
+then
+    if ! mkdir "${destdir}${target}"
+    then
+        die "cannot create ${destdir}${target} directory"
+    fi
+fi
+
+# remove old stuff
+# actions.js dojo.js* Storage_* flash6_* storage_* src
+cd "${destdir}${target}"
+if ! rm -fr actions.js dojo.js* storage_* flash6_* storage_* src dojo dojox dijit icons jqgrid jquery-ui images tab
+then
+    die "cannot remove old files from ${destdir}${target}"
+fi
+
+cd "${destdir}${datadir}/ejudge/style"
+FILES=*.png
+FILES="${FILES} "*.css
+FILES="${FILES} "*.jpg
+FILES="${FILES} "*.js
+FILES="${FILES} "*.ttf
+FILES="${FILES} "*.gif
+FILES="${FILES} "*.html
+FILES="${FILES} icons images jqgrid jquery-ui font mathjax tab"
+FILES=`echo $FILES`
+
+# symlink the necessary style files
+cd "${destdir}${target}"
+for i in ${FILES}
+do
+    if [ "${copy_mode}" = 1 ]
+    then
+        rm -f "${i}"
+        if ! cp -rp "${destdir}${datadir}/ejudge/style/${i}" "${i}"
+        then
+            die "cannot copy ${destdir}${datadir}/ejudge/style/${i} to ${i}"
+        fi
+    else
+        if ! ln -sf "${destdir}${datadir}/ejudge/style/${i}" "${i}"
+        then
+            die "cannot symlink ${destdir}${datadir}/ejudge/style/${i} to ${i}"
+        fi
+    fi
+done
+
+# symlink the CGI programs
+cd "${destdir}${cgibindir}"
+rm -f "client${cgi_suffix}" "master${cgi_suffix}" "new-judge${cgi_suffix}" "new-register${cgi_suffix}" "serve-control${cgi_suffix}" "users${cgi_suffix}" "judge${cgi_suffix}" "new-client${cgi_suffix}" "new-master${cgi_suffix}" "register${cgi_suffix}" "team${cgi_suffix}"
+
+checked_sln "${destdir}${ejudge_cgibindir}/serve-control${cgi_suffix}" "serve-control${cgi_suffix}"
+checked_sln "${destdir}${ejudge_cgibindir}/users${cgi_suffix}" "users${cgi_suffix}"
+checked_sln "${destdir}${ejudge_cgibindir}/new-client${cgi_suffix}" "new-client${cgi_suffix}"
+checked_sln "${destdir}${ejudge_cgibindir}/new-client${cgi_suffix}" "client${cgi_suffix}"
+checked_sln "${destdir}${ejudge_cgibindir}/new-client${cgi_suffix}" "team${cgi_suffix}"
+checked_sln "${destdir}${ejudge_cgibindir}/new-client${cgi_suffix}" "new-register${cgi_suffix}"
+checked_sln "${destdir}${ejudge_cgibindir}/new-client${cgi_suffix}" "register${cgi_suffix}"
+checked_sln "${destdir}${ejudge_cgibindir}/new-client${cgi_suffix}" "new-master${cgi_suffix}"
+checked_sln "${destdir}${ejudge_cgibindir}/new-client${cgi_suffix}" "master${cgi_suffix}"
+checked_sln "${destdir}${ejudge_cgibindir}/new-client${cgi_suffix}" "new-judge${cgi_suffix}"
+checked_sln "${destdir}${ejudge_cgibindir}/new-client${cgi_suffix}" "judge${cgi_suffix}"
+
+#echo "upgrade complete"

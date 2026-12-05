@@ -1,0 +1,57 @@
+#! /bin/bash
+# Copyright (c) 2013-2026 Alexander Chernov <cher@ejudge.ru>
+# Modified by Artem Mirijanyan.
+
+# A script for compilation of Pascal ABC.NET programs using the mono compiler.
+# Usage: pasabc-linux in-file out-file
+
+# using EJUDGE_FLAGS we may pass additional flags
+
+LANG_CONFIG_DIR="@lang_config_dir@"
+THIS_LANGUAGE="pasabc-linux"
+[ "${EJUDGE_LANG_CONFIG}" = "" ] && EJUDGE_LANG_CONFIG="${LANG_CONFIG_DIR}/${THIS_LANGUAGE}.cfg"
+
+if [ -f "${LANG_CONFIG_DIR}/${THIS_LANGUAGE}.env" ]
+then
+  . "${LANG_CONFIG_DIR}/${THIS_LANGUAGE}.env"
+fi
+
+if [ -f "${EJUDGE_LANG_CONFIG}" ]
+then
+  . "${EJUDGE_LANG_CONFIG}"
+else
+  version="unknown"
+  MONORUN="mono"
+  PASABC="/usr/local/pasabc/pabcnetcclear.exe"
+fi
+
+if [ x"${version}" = x ]
+then
+  echo "This language is not supported." >&2
+  exit 1
+fi
+
+if [ "${EJUDGE_BUILD_SCRIPT}" != "" ]
+then
+    export EJUDGE_LANGUAGE="${THIS_LANGUAGE}"
+    export EJUDGE_COMPILER="${PASABC}"
+    exec "${EJUDGE_BUILD_SCRIPT}" $@
+fi
+
+if [ "${EJUDGE_OPT_BUILD_SCRIPT}" != "" -a -x "${EJUDGE_OPT_BUILD_SCRIPT}" ]
+then
+    export EJUDGE_LANGUAGE="${THIS_LANGUAGE}"
+    export EJUDGE_COMPILER="${PASABC}"
+    exec "${EJUDGE_OPT_BUILD_SCRIPT}" $@
+fi
+
+PATH=`dirname "${PASABC}"`:"${PATH}"
+
+unset LANG
+unset LC_ALL
+unset LC_MESSAGES
+unset LANGUAGE
+
+TMPOUT="${1/.pas/.exe}"
+
+"${MONORUN}" "${PASABC}" ${EJUDGE_FLAGS} "$1" ${EJUDGE_FLAGS_2} && mv "${TMPOUT}" "$2"

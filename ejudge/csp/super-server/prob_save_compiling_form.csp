@@ -1,0 +1,144 @@
+<% //-*- c -*-
+%><%@include "includes.csp"
+%><%
+
+#define MOVEENV(f) sarray_free(prob->f); prob->f = f; f = NULL
+#define MOVESTR(f) xfree(prob->f); prob->f = f; f = NULL
+
+%><%@set getter_name = "csp_get_prob_save_compiling_form"
+%><%@set ac_prefix = "SSERV_CMD_"
+%><%@set err_prefix = "SSERV_ERR_"
+%><%@page csp_view_prob_save_compiling_form(PageInterface *pg, FILE *log_f, FILE *out_f, struct http_request_info *phr)
+%><%@include "stdvars.csp"
+%><%
+    snprintf(phr->content_type, sizeof(phr->content_type), "application/json; charset=%s", EJUDGE_CHARSET);
+
+    int prob_id = 0;
+    unsigned char *style_checker_cmd = NULL;
+    ejintbool_t style_checker_cmd_dflt = 0;
+    char **style_checker_env = NULL;
+    char **lang_compiler_env = NULL;
+    unsigned char *source_header = NULL;
+    ejintbool_t source_header_dflt = 0;
+    unsigned char *source_footer = NULL;
+    ejintbool_t source_footer_dflt = 0;
+
+    unsigned char *custom_compile_cmd = NULL;
+    ejintbool_t custom_compile_cmd_dflt = 0;
+
+    unsigned char *extra_src_dir = NULL;
+    ejintbool_t extra_src_dir_dflt = 0;
+
+    unsigned char *custom_lang_name = NULL;
+    ejintbool_t custom_lang_name_dflt = 0;
+
+    int i;
+    struct section_problem_data *prob = NULL;
+
+    char *msg_s = NULL;
+    size_t msg_z = 0;
+    FILE *msg_f = open_memstream(&msg_s, &msg_z);
+
+%><s:read var="prob_id" required="yes" /><%
+%><s:read var="style_checker_cmd" normalize="yes" /><%
+%><s:read var="style_checker_cmd_dflt" default="0" /><%
+%><s:read var="style_checker_env" /><%
+%><s:read var="lang_compiler_env" /><%
+%><s:read var="source_header" normalize="yes" /><%
+%><s:read var="source_header_dflt" default="0" /><%
+%><s:read var="source_footer" normalize="yes" /><%
+%><s:read var="source_footer_dflt" default="0" /><%
+
+%><s:read var="custom_compile_cmd" normalize="yes" /><%
+%><s:read var="custom_compile_cmd_dflt" default="0" /><%
+
+%><s:read var="extra_src_dir" normalize="yes" /><%
+%><s:read var="extra_src_dir_dflt" default="0" /><%
+
+%><s:read var="custom_lang_name" normalize="yes" /><%
+%><s:read var="custom_lang_name_dflt" default="0" /><%
+
+    if (retval || !phr->ss) goto cleanup;
+
+    if (style_checker_cmd_dflt) {
+        xfree(style_checker_cmd);
+        style_checker_cmd = NULL;
+    }
+    if (source_header_dflt) {
+        xfree(source_header);
+        source_header = NULL;
+    }
+    if (source_footer_dflt) {
+        xfree(source_footer);
+        source_footer = NULL;;
+    }
+
+    if (style_checker_cmd && !*style_checker_cmd) {
+        xfree(style_checker_cmd); style_checker_cmd = NULL;
+    }
+    if (source_header && !*source_header) {
+        xfree(source_header); source_header = NULL;
+    }
+    if (source_footer && !*source_footer) {
+        xfree(source_footer); source_footer = NULL;
+    }
+
+    if (custom_compile_cmd_dflt || (custom_compile_cmd && !*custom_compile_cmd)) {
+        xfree(custom_compile_cmd);
+        custom_compile_cmd = NULL;
+    }
+
+    if (extra_src_dir_dflt || (extra_src_dir && !*extra_src_dir)) {
+        xfree(extra_src_dir);
+        extra_src_dir = NULL;
+    }
+
+    if (custom_lang_name_dflt || (custom_lang_name && !*custom_lang_name)) {
+        xfree(custom_lang_name);
+        custom_lang_name = NULL;
+    }
+
+    if (prob_id <= 0) {
+        i = -prob_id;
+        if (i >= phr->ss->aprob_u) FAIL(SSERV_ERR_INVALID_PARAMETER);
+        prob = phr->ss->aprobs[i];
+        if (!prob) FAIL(SSERV_ERR_INVALID_PARAMETER);
+    } else {
+        i = prob_id;
+        if (i >= phr->ss->prob_a) FAIL(SSERV_ERR_INVALID_PARAMETER);
+        prob = phr->ss->probs[i];
+        if (!prob) FAIL(SSERV_ERR_INVALID_PARAMETER);
+    }
+
+    if (!retval && phr->ss) {
+        MOVESTR(style_checker_cmd);
+        MOVEENV(style_checker_env);
+        MOVEENV(lang_compiler_env);
+        MOVESTR(source_header);
+        MOVESTR(source_footer);
+        MOVESTR(custom_lang_name);
+        MOVESTR(extra_src_dir);
+        MOVESTR(custom_compile_cmd);
+    }
+
+cleanup:;
+    fclose(msg_f); msg_f = NULL;
+%>
+{
+    "input" : {
+    },
+    "retval" : <s:v value="retval" />,
+    "messages" : "<s:v value="msg_s" json="yes" checkExpr="" />"
+}
+<%
+    html_armor_free(&ab);
+    xfree(msg_s);
+    xfree(style_checker_cmd);
+    sarray_free(style_checker_env);
+    sarray_free(lang_compiler_env);
+    xfree(source_header);
+    xfree(source_footer);
+    xfree(custom_compile_cmd);
+    xfree(extra_src_dir);
+    xfree(custom_lang_name);
+%>

@@ -1,0 +1,705 @@
+<%
+%><%@include "priv_includes.csp"
+%><%
+#include "ejudge/userlist_clnt.h"
+#include "ejudge/userlist_proto.h"
+%><%@set getter_name = "csp_get_priv_main_page"
+%><%@set ac_prefix = "NEW_SRV_ACTION_"
+%><%@set err_prefix = "NEW_SRV_ERR_"
+%><%@page csp_view_priv_main_page(PageInterface *pg, FILE *log_f, FILE *out_f, struct http_request_info *phr)
+%><%@include "priv_stdvars.csp"
+%><%
+  int need_examiners = 0;
+  time_t start_time = 0;
+  time_t stop_time = 0;
+  time_t sched_time = 0;
+  time_t fog_start_time = 0;
+  time_t finish_time = 0;
+  struct section_global_data *global = cs->global;
+  time_t duration = 0;
+  const unsigned char *s;
+  int online_users = 0;
+  int i;
+  struct last_access_info *pa;
+  int job_count = 0;
+  unsigned char duration_buf[64];
+  time_t tmpt = 0;
+  int action = 0;
+  int filter_first_run = 0, filter_last_run = 0, filter_mode_clar = 0;
+  int filter_first_run_set = 0, filter_last_run_set = 0;
+  const unsigned char *filter_expr = 0;
+  const struct section_problem_data *prob = 0;
+  int x;
+  int variant = 0;
+  int skip_start_form = 0;
+  int y, n;
+  const unsigned char *filter_first_clar_str = 0;
+  const unsigned char *filter_last_clar_str = 0;
+  long long tdiff = 0;
+  struct server_framework_job *job;
+  time_t server_start_time = nsf_get_server_start_time(phr->fw_state);
+  if (phr->locale_id < 0) phr->locale_id = 0;
+  l10n_setlocale(phr->locale_id);
+  const unsigned char *title = _("Main page");
+  int enable_main_menu = 1;
+%><%
+  if (hr_cgi_param(phr, "filter_expr", &s) > 0) filter_expr = s;
+
+%><s:read var="filter_first_run" flagvar="filter_first_run_set" ignoreerrors="yes" /><%
+%><s:read var="filter_last_run" flagvar="filter_last_run_set" ignoreerrors="yes" /><%
+
+  info("audit:main-page:%d:%d", phr->user_id, phr->contest_id);
+
+  if (hr_cgi_param(phr, "filter_first_clar", &s) > 0 && s)
+    filter_first_clar_str = s;
+  if (hr_cgi_param(phr, "filter_last_clar", &s) > 0 && s)
+    filter_last_clar_str = s;
+  if (hr_cgi_param(phr, "filter_mode_clar", &s) > 0
+      && sscanf(s, "%d%n", &x, &n) == 1 && !s[n])
+    filter_mode_clar = x;
+  if (hr_cgi_param(phr, "problem", &s) > 0) {
+    if (sscanf(s, "%d_%d%n", &x, &y, &n) == 2 && !s[n]
+        && x > 0 && x <= cs->max_prob && cs->probs[x]
+        && cs->probs[x]->variant_num > 0 && y > 0
+        && y <= cs->probs[x]->variant_num) {
+      prob = cs->probs[x];
+      variant = y;
+    } else if (sscanf(s, "%d%n", &x, &n) == 1 && !s[n]
+               && x > 0 && x <= cs->max_prob && cs->probs[x]
+               && cs->probs[x]->variant_num <= 0) {
+      prob = cs->probs[x];
+    }
+  }
+
+  run_get_times(cs->runlog_state, 0, &start_time, &sched_time, &duration,
+                &stop_time, &finish_time);
+  if (duration > 0 && start_time && !stop_time && global->board_fog_time > 0)
+    fog_start_time = start_time + duration - global->board_fog_time;
+  if (fog_start_time < 0) fog_start_time = 0;
+
+  for (i = 1; i <= cs->max_prob; i++)
+    if (cs->probs[i] && cs->probs[i]->manual_checking)
+      need_examiners = 1;
+%><%@include "priv_header.csp"
+%>
+</div>
+
+<script language="javascript">
+    var self_url='<s:v escape="false" value="phr->self_url" />';
+    var SID='<s:v value="phr->session_id" />';
+</script>
+
+<ul id="menu-inside-green">
+    <li><s:a ac="main-page"><s:_>Refresh</s:_></s:a></li>
+    <li><s:a ac="view-users-new-page"><s:_>Regular users</s:_></s:a></li>
+    <li><s:a ac="user-run-headers-page"><s:_>User run headers</s:_></s:a></li>
+    <li><s:a ac="standings"><s:_>Standings</s:_></s:a></li>
+<% if (phr->role == USER_ROLE_ADMIN && phr->config->jplag_jar_path && opcaps_check(phr->caps, OPCAP_DUMP_RUNS) >= 0) { %>
+    <li><s:a ac="jplag-page"><s:_>Antiplagiat</s:_></s:a></li>
+<% } %>
+<%
+  if (phr->role == USER_ROLE_ADMIN) {
+%>
+    <li><s:a ac="view-testing-queue"><s:_>Testing queue</s:_></s:a></li>
+<%
+  }
+%>
+    <li><a><s:_>View</s:_></a>
+        <ul>
+            <li><s:a ac="view-users-new-page"><s:_>Regular users</s:_></s:a></li><br/>
+            <li><s:a ac="view-online-users"><s:_>Online users</s:_></s:a></li><br/>
+<%
+  if (phr->role == USER_ROLE_ADMIN) {
+%>
+            <li><s:a ac="priv-users-view"><s:_>Privileged users</s:_></s:a></li><br/>
+            <li><s:a ac="view-exam-info"><s:_>Examination information</s:_></s:a></li><br/>
+<%
+  }
+%>
+    <% if (phr->role >= USER_ROLE_JUDGE && opcaps_check(phr->caps, OPCAP_EDIT_PASSWD) >= 0) { %>
+            <li><s:a ac="view-reg-pwds"><s:_>Registration passwords</s:_></s:a></li><br/>
+        <% if (!cnts->disable_team_password) { %>
+            <li><s:a ac="view-cnts-pwds"><s:_>Contest passwords</s:_></s:a></li><br/>
+        <% } %>
+    <% } %>
+            <li><s:a ac="view-ip-users"><s:_>Users for IP addresses</s:_></s:a></li><br/>
+            <li><s:a ac="view-user-ips"><s:_>IP addresses for users</s:_></s:a></li><br/>
+    <% if (phr->role >= USER_ROLE_ADMIN) { %>
+            <li><s:a ac="admin-contest-settings"><s:_>Contest settings</s:_></s:a></li><br/>
+    <% } %>
+    <% if (cnts->problems_url) { %>
+            <li><a href='<s:v escape="false" value="cnts->problems_url" />' target="_blank"><s:_>Problems</s:_></a></li><br/>
+    <% } %>
+    <% if (phr->role == USER_ROLE_ADMIN && opcaps_check(phr->caps, OPCAP_EDIT_RUN) >= 0) { %>
+            <li><s:a ac="prio-form"><s:_>Judging priorities</s:_></s:a></li><br/>
+    <% } %>
+    <% if (need_examiners) { %>
+            <li><s:a ac="examiners-page"><s:_>Examiners assignments</s:_></s:a></li>
+    <% } %>
+            <li><s:a ac="language-stats-page"><s:_>Programming language statistics</s:_></s:a></li><br/>
+            <li><s:a ac="problem-stats-page"><s:_>Problem statistics</s:_></s:a></li><br/>
+            <li><s:a ac="api-keys-page"><s:_>API Keys</s:_></s:a></li><br/>
+    <% if (phr->role >= USER_ROLE_ADMIN) { %>
+            <li><s:a ac="server-info-page"><s:_>Server Info</s:_></s:a></li><br/>
+    <% } %>
+    <% if (phr->role >= USER_ROLE_ADMIN) { %>
+            <li><s:a ac="reviews-page"><s:_>All reviews</s:_></s:a></li><br/>
+    <% } %>
+    <% if (phr->role >= USER_ROLE_JUDGE && opcaps_check(phr->caps, OPCAP_PREMOD_REVIEW) >= 0) {%>
+<s:url name="PremoderateUrl" ac="reviews-page">
+    <s:param name="mode" value="1" />
+</s:url>
+<s:url name="PostapproveUrl" ac="reviews-page">
+    <s:param name="mode" value="2" />
+</s:url>
+            <li><s:a url="PremoderateUrl"><s:_>Premoderate reviews</s:_></s:a></li><br/>
+            <li><s:a url="PostapproveUrl"><s:_>Postapprove reviews</s:_></s:a></li><br/>
+    <% } %>
+        </ul>
+    </li>
+
+    <li><a><s:_>Dump data</s:_></a>
+        <ul>
+    <% if (phr->role >= USER_ROLE_JUDGE && opcaps_check(phr->caps, OPCAP_DUMP_USERS) >= 0) { %>
+            <li><s:a ac="view-user-dump"><s:_>Dump users in CSV format</s:_></s:a></li><br/>
+    <% } %>
+    <% if (phr->role >= USER_ROLE_JUDGE && opcaps_check(phr->caps, OPCAP_DUMP_RUNS) >= 0) { %>
+            <li><s:a ac="view-runs-dump"><s:_>Dump runs in CSV format</s:_></s:a></li><br/>
+            <li><s:a ac="export-xml-runs"><s:_>Export runs in XML external format</s:_></s:a></li><br/>
+            <li><s:a ac="write-xml-runs"><s:_>Write runs in XML internal format</s:_></s:a></li><br/>
+            <li><s:a ac="write-xml-runs-with-src"><s:_>Write runs in XML internal format with source</s:_></s:a></li>
+    <% } %>
+        </ul>
+    </li>
+
+<%
+  if (phr->role == USER_ROLE_ADMIN) {
+%>
+    <li><a><s:_>Actions</s:_></a>
+        <ul>
+            <li><s:a ac="priv-submit-page"><s:_>Submit a solution</s:_></s:a></li><br/>
+<%
+  if (opcaps_check(phr->caps, OPCAP_SUBMIT_RUN) >= 0 && opcaps_check(phr->caps, OPCAP_EDIT_RUN) >= 0) {
+%>
+            <li><s:a ac="new-run-form"><s:_>Add new run</s:_></s:a></li><br/>
+<%
+  }
+%>
+            <li><s:a ac="assign-cyphers-1"><s:_>Assign random cyphers</s:_></s:a></li><br/>
+<%    if (!cnts->disable_team_password) { %>
+            <li><s:a ac="generate-passwords-1"><s:_>Generate contest passwords</s:_></s:a></li><br/>
+            <li><s:a ac="clear-passwords-1"><s:_>Clear contest passwords</s:_></s:a></li><br/>
+<%    } %>
+            <li><s:a ac="generate-reg-passwords-1"><s:_>Generate registration passwords</s:_></s:a></li><br/>
+            <li><s:a ac="upsolving-config-1"><s:_>Upsolving</s:_></s:a></li><br/>
+<%
+  if (opcaps_check(phr->caps, OPCAP_IMPORT_XML_RUNS) >= 0) {
+%>
+            <li><s:a ac="upload-runlog-csv-1"><s:_>Add new runs in CSV format</s:_></s:a></li><br/>
+            <li><s:a ac="upload-runlog-xml-1"><s:_>Merge runs in XML format</s:_></s:a></li><br/>
+<%
+  }
+%>
+            <li><s:a ac="priv-regenerate-content"><s:_>Regenerate static content</s:_></s:a></li><br/>
+            <li><s:a ac="reload-contest-pages">Reload Contest-Specific Pages</s:a></li><br/>
+            <li><s:a ac="reload-all-contest-pages">Reload ALL Contest-Specific Pages</s:a></li><br/>
+            <li><s:a ac="reset-1"><s:_>Reset the contest!</s:_></s:a></li><br/>
+        </ul>
+    </li>
+<%
+  }
+%>
+</ul>
+
+<a name="status"></a><h2><s:_>Server status</s:_></h2>
+
+<%  if (stop_time > 0 && !global->is_virtual) {
+    if (duration > 0 && global->board_fog_time > 0
+        && global->board_unfog_time > 0
+        && cs->current_time < stop_time + global->board_unfog_time
+        && !cs->standings_updated) {
+      s = _("The contest is over (standings are frozen)");
+    } else {
+      s = _("The contest is over");
+    }
+  } else if (start_time > 0) {
+    if (fog_start_time > 0 && cs->current_time >= fog_start_time)
+      s = _("The contest is in progress (standings are frozen)");
+    else
+      s = _("The contest is in progress");
+  } else {
+    s = _("The contest is not started");
+  }
+%>
+
+<p><big><b><s:v escape="false" value="s" /></b></big></p>
+
+<%  if (global->score_system == SCORE_OLYMPIAD && !global->is_virtual) {
+    if (cs->accepting_mode)
+      s = _("Participants' solutions are being accepted");
+    else if (!cs->testing_finished)
+      s = _("Participants' solutions are being judged");
+    else
+      s = _("Participants' solutions are judged");
+%>
+<p><big><b><s:v escape="false" value="s" /></b></big></p>
+<%  } %>
+
+<%  if (cs->upsolving_mode) { %>
+<p><big><b><s:_>Upsolving mode</s:_></b></big></p>
+<%  } %>
+
+<%  if (cs->clients_suspended) { %>
+<p><big><b><s:_>Participants' requests are suspended</s:_></b></big></p>
+<%  } %>
+
+<%  if (global->is_virtual > 0 && global->disable_virtual_start > 0) { %>
+<p><big><b><s:_>Virtual start is disabled by config</s:_></b></big></p>
+<%  } %>
+
+<%  if (global->is_virtual > 0 && cs->disable_virtual_start > 0) { %>
+<p><big><b><s:_>Virtual start is disabled</s:_></b></big></p>
+<%  } %>
+
+<%  if (cs->testing_suspended) { %>
+<p><big><b><s:_>Testing of participants' submits is suspended</s:_></b></big></p>
+<%  } %>
+<%  if (cs->printing_suspended) { %>
+<p><big><b><s:_>Print requests are suspended</s:_></b></big></p>
+<%  } %>
+<%  if (cs->online_view_source < 0) { %>
+<p><big><b><s:_>Source code is closed</s:_></b></big></p>
+<%  } else if (cs->online_view_source > 0) { %>
+<p><big><b><s:_>Source code is open</s:_></b></big></p>
+<%  } %>
+<%  if (cs->online_view_report < 0) { %>
+<p><big><b><s:_>Testing reports are closed</s:_></b></big></p>
+<%  } else if (cs->online_view_report > 0) { %>
+<p><big><b><s:_>Testing reports are open</s:_></b></big></p>
+<%  } %>
+<%  if (cs->online_view_judge_score > 0) { %>
+<p><big><b><s:_>Judge scores are opened</s:_></b></big></p>
+<%  } %>
+<%  if (cs->online_final_visibility > 0) { %>
+<p><big><b><s:_>Final visibility rules are active</s:_></b></big></p>
+<%  } %>
+<%  if (cs->online_valuer_judge_comments > 0) { %>
+<p><big><b><s:_>Valuer judge comments are displayed</s:_></b></big></p>
+<%  } %>
+
+<%
+  // count online users
+  online_users = 0;
+  for (i = 0; i < extra->user_access[USER_ROLE_CONTESTANT].u; i++) {
+    pa = &extra->user_access[USER_ROLE_CONTESTANT].v[i];
+    if (pa->time + 65 >= cs->current_time) online_users++;
+  }
+%>
+<p><big><b><s:_>On-line users in this contest</s:_>: <s:v value="online_users" /></b></big></p>
+<%  if (cs->max_online_count > 0) { %>
+<p><big><b><s:_>Max number of users was</s:_>: <s:v value="cs->max_online_count"/>, <s:v value="cs->max_online_time" /></b></big></p>
+<%  } %>
+
+<%  if (job_count > 0) { %>
+<p><b><s:_>Background jobs</s:_>: <s:v value="job_count"/></b></p>
+<table class="b1">
+<%    for (job = nsf_get_first_job(phr->fw_state); job; job = job->next) { %>
+<tr><td class="b1"><s:v value="job->id" /></td><td class="b1"><s:v value="job->start_time" /></td><td  class="b1"><s:v escape="false" value="job->title" /></td><td class="b1">
+<%      if (job->vt->get_status) {
+        unsigned char *str = job->vt->get_status(job);
+        if (str && *str) { %>
+<s:v escape="false" value="s" />
+<%        } else { %>
+&nbsp;
+<%        }
+        xfree(str);
+      } else { %>
+&nbsp;
+<%      } %>
+</td></tr>
+<%    } %>
+</table>
+<%  } %>
+
+<%  if (phr->role == USER_ROLE_ADMIN && opcaps_check(phr->caps, OPCAP_CONTROL_CONTEST) >= 0) { %>
+<s:form>
+<table border="0">
+<tr><td><s:_>Server time</s:_>:</td><td><s:v value="cs->current_time" /></td><td>&nbsp;</td><td>&nbsp;</td></tr>
+<%    if (start_time <= 0) { %>
+<tr><td colspan="2"><b><s:_>Contest is not started</s:_></b></td><td>&nbsp;</td><td><s:submit ac="start-contest" /></td></tr>
+<%    } else { %>
+<tr><td><s:_>Contest start time</s:_>:</td><td><s:v value="start_time" /></td><td>&nbsp;</td>
+<%      if (stop_time <= 0) { %>
+<td><s:submit ac="stop-contest" /></td></tr>
+<%      } else if (global->enable_continue
+                 && (!duration || stop_time < start_time + duration)) { %>
+<td><s:submit ac="continue-contest" /></td></tr>
+<%      } %>
+<%    } %>
+
+<%    if (!global->is_virtual && start_time <= 0) { %>
+<tr><td><s:_>Planned start time</s:_>:</td><td>
+<% if (sched_time <= 0) { %><s:_>Not set</s:_><% } else { %><s:v value="sched_time" /><% } %>
+</td><td><input type="text" name="sched_time" size="16"/></td><td><s:submit ac="schedule" /></td></tr>
+<%    } %>
+
+<%
+    if (finish_time <= 0) {
+      if (duration > 0) {
+        duration_str(0, duration, 0, duration_buf, 0);
+      } else {
+        snprintf(duration_buf, sizeof(duration_buf), "%s", _("Unlimited"));
+      }
+%>
+<tr><td><s:_>Duration</s:_>:</td><td><s:v escape="false" value="duration_buf" /></td>
+<%      if ((stop_time <= 0 || global->enable_continue) && !global->is_virtual) { %>
+<td><input type="text" name="dur" size="16"/></td><td><s:submit ac="change-duration" /></td></tr>
+<%      } else { %>
+<td>&nbsp;</td><td>&nbsp;</td></tr>
+<%      } %>
+
+<%      if (duration <= 0 && (stop_time <= 0 || global->enable_continue)
+          && !global->is_virtual) { %>
+<tr><td><s:_>Finish time</s:_>:</td><td>&nbsp;</td><td><input type="text" name="finish_time" size="16" /></td><td><s:submit ac="change-finish-time" /></td></tr>
+<%      }
+    }
+%>
+
+<%    if (!global->is_virtual) {
+      if (start_time > 0 && stop_time <= 0 && duration > 0) {
+        tmpt = start_time + duration; %>
+<tr><td><s:_>Scheduled end time</s:_>:</td><td><s:v value="tmpt" /></td></tr>
+<%      } else if (start_time > 0 && stop_time <= 0 && duration <= 0
+                 && finish_time > 0) { %>
+<tr><td><s:_>Scheduled end time</s:_>:</td><td><s:v value="finish_time" /></td><td><input type="text" name="finish_time" size="16" /></td><td><s:submit ac="change-finish-time" /></td></tr>
+<%      } else if (stop_time) { %>
+<tr><td><s:_>End time</s:_>:</td><td><s:v value="stop_time" /></td></tr>
+<% } %>
+<%      if (start_time > 0 && stop_time <= 0 && fog_start_time > 0) { %>
+<tr><td><s:_>Standings freeze time</s:_>:</td><td><s:v value="fog_start_time" /></td></tr>
+<%      } else if (stop_time > 0 && duration > 0 && global->board_fog_time > 0
+                 && global->board_unfog_time > 0 && !cs->standings_updated
+                 && cs->current_time < stop_time + global->board_unfog_time) {
+        tmpt = stop_time + global->board_unfog_time; %>
+<tr><td><s:_>Standings unfreeze time</s:_>:</td><td><s:v value="tmpt" /></td></tr>
+<%    } %>
+
+<%      if (start_time > 0 && stop_time <= 0 && duration > 0) {
+        duration_str(0, cs->current_time, start_time, duration_buf, 0); %>
+<tr><td><s:_>Elapsed time</s:_>:</td><td><s:v escape="false" value="duration_buf" /></td></tr>
+<%        duration_str(0, start_time + duration - cs->current_time, 0,
+                     duration_buf, 0); %>
+<tr><td><s:_>Remaining time</s:_>:</td><td><s:v escape="false" value="duration_buf" /></td></tr>
+<%
+      }
+    } %>
+<tr><td><s:_>Contest load time</s:_></td><td><s:v value="cs->load_time" /></td></tr>
+<tr><td><s:_>Server start time</s:_></td><td><s:v value="server_start_time" /></td></tr>
+</table></s:form>
+
+<hr />
+
+<s:form>
+<s:submit ac="update-standings-1" />
+<%    action = NEW_SRV_ACTION_SUSPEND;
+    if (cs->clients_suspended) action = NEW_SRV_ACTION_RESUME; %>
+<s:submit action="action" />
+<%    action = NEW_SRV_ACTION_TEST_SUSPEND;
+    if (cs->testing_suspended) action = NEW_SRV_ACTION_TEST_RESUME; %>
+<s:submit action="action" />
+<%
+    if (global->is_virtual > 0 && global->disable_virtual_start <= 0) {
+      action = NEW_SRV_ACTION_DISABLE_VIRTUAL_START;
+      if (cs->disable_virtual_start > 0) action = NEW_SRV_ACTION_ENABLE_VIRTUAL_START;
+      %><s:submit action="action" /><%
+    }
+%>
+<%
+    if (global->enable_printing) {
+      action = NEW_SRV_ACTION_PRINT_SUSPEND;
+      if (cs->printing_suspended) action = NEW_SRV_ACTION_PRINT_RESUME; %>
+<s:submit action="action" />
+<%    } %>
+<%    if (global->score_system == SCORE_OLYMPIAD && !global->is_virtual) {
+      action = NEW_SRV_ACTION_SET_JUDGING_MODE;
+      if (!cs->accepting_mode) action = NEW_SRV_ACTION_SET_ACCEPTING_MODE; %>
+<s:submit action="action" />
+<%    } %>
+<%    if (global->score_system == SCORE_OLYMPIAD
+        && ((!global->is_virtual && !cs->accepting_mode)
+            || (global->is_virtual && global->disable_virtual_auto_judge >0))) {
+      action = NEW_SRV_ACTION_SET_TESTING_FINISHED_FLAG;
+      if (cs->testing_finished)
+        action = NEW_SRV_ACTION_CLEAR_TESTING_FINISHED_FLAG; %>
+<s:submit action="action" />
+<%    } %>
+<s:submit ac="reload-server" /><s:submit ac="reload-server-all" />
+</s:form>
+<%  } else { %>
+<table border="0">
+<tr><td><s:_>Server time</s:_>:</td><td><s:v value="cs->current_time" /></td><td>&nbsp;</td><td>&nbsp;</td></tr>
+<%    if (start_time <= 0) { %>
+<tr><td colspan="2"><b><s:_>Contest is not started</s:_></b></td></tr>
+<%    } else { %>
+<tr><td><s:_>Contest start time</s:_>:</td><td><s:v value="start_time" /></td></tr>
+<%    } %>
+
+<%    if (!global->is_virtual && start_time <= 0) { %>
+<tr><td><s:_>Planned start time</s:_>:</td><td>
+<% if (sched_time <= 0) { %><s:_>Not set</s:_><% } else { %><s:v value="sched_time" /><% } %>
+</td></tr>
+<%    } %>
+<%
+    if (finish_time <= 0) {
+      if (duration > 0) {
+        duration_str(0, duration, 0, duration_buf, 0);
+      } else {
+        snprintf(duration_buf, sizeof(duration_buf), "%s", _("Unlimited"));
+      }
+%>
+<tr><td><s:_>Duration</s:_>:</td><td><s:v escape="false" value="duration_buf" /></td></tr>
+<%    } %>
+
+<%    if (!global->is_virtual) {
+      if (start_time > 0 && stop_time <= 0 && duration > 0) {
+        tmpt = start_time + duration; %>
+<tr><td><s:_>Scheduled end time</s:_>:</td><td><s:v value="tmpt" /></td></tr>
+<%      } else if (start_time > 0 && stop_time <= 0 && duration <= 0
+                 && finish_time > 0) { %>
+<tr><td><s:_>Scheduled end time</s:_>:</td><td><s:v value="finish_time" /></td></tr>
+<%      } else if (stop_time) { %>
+<tr><td><s:_>End time</s:_>:</td><td><s:v value="stop_time" /></td></tr>
+<%      } %>
+
+<%      if (start_time > 0 && stop_time <= 0 && fog_start_time > 0) { %>
+<tr><td><s:_>Standings freeze time</s:_>:</td><td><s:v value="fog_start_time" /></td></tr>
+<%      } else if (stop_time > 0 && duration > 0 && global->board_fog_time > 0
+                 && global->board_unfog_time > 0 && !cs->standings_updated
+                 && cs->current_time < stop_time + global->board_unfog_time) {
+        tmpt = stop_time + global->board_unfog_time; %>
+<tr><td><s:_>Standings unfreeze time</s:_>:</td><td><s:v value="tmpt" /></td></tr>
+<%      } %>
+
+<%      if (start_time > 0 && stop_time <= 0 && duration > 0) {
+        duration_str(0, cs->current_time, start_time, duration_buf, 0); %>
+<tr><td><s:_>Elapsed time</s:_>:</td><td><s:v escape="false" value="duration_buf" /></td></tr>
+<%        duration_str(0, start_time + duration - cs->current_time, 0,
+                     duration_buf, 0); %>
+<tr><td><s:_>Remaining time</s:_></td><td><s:v escape="false" value="duration_buf" /></td></tr>
+<%      }
+    } %>
+</table>
+<%  } %>
+
+<%  ns_write_priv_all_runs(out_f, phr, cnts, extra,
+                         filter_first_run_set, filter_first_run,
+                         filter_last_run_set, filter_last_run,
+                         filter_expr); %>
+
+<%
+  if (opcaps_check(phr->caps, OPCAP_SUBMIT_RUN) >= 0) {
+    if (!prob) {
+      // no problem is selected yet
+%>
+<hr/><a name="submit"></a><h2><s:_>View the problem statement and send a submission</s:_></h2>
+<s:form method="get">
+<table>
+<tr><td><s:_>Problem</s:_>:</td><td><select name="problem">
+<%      for (x = 1; x <= cs->max_prob; x++) {
+        if (!(prob = cs->probs[x])) continue; %>
+<option value='<s:v value="x" />'><s:v escape="false" value="prob->short_name" /><s:v value="prob->internal_name" checkExpr="" sep=" - " /> - <s:v value="prob->long_name" checkExpr="" /></option>
+<%      }%>
+</select></td><td><s:submit ac="priv-submit-page" label="Select problem" /></td></tr></table></s:form>
+<%
+      prob = 0;
+    } else {
+      // a problem is already selected
+      // prob and variant have correct values
+%>
+<hr /><a name="submit"></a>
+<h2><s:_>Submit a solution for</s:_> <s:v escape="0" value="prob->short_name" /><s:v value="prob->internal_name" checkExpr="" sep="-" />-<s:v value="prob->long_name" checkExpr="" /><%
+      if (variant > 0) {
+%> (<s:_>Variant</s:_> <s:v value="variant" />)<%
+      }
+%></h2>
+
+<%      if (!skip_start_form) {%>
+<s:form method="post" enctype="multipart/form-data">
+<%      }%>
+<%      if (variant <= 0) { %>
+<input type="hidden" name="problem" value='<s:v value="prob->id" />' />
+<%      } else { %>
+<input type="hidden" name="problem" value='<s:v value="prob->id" />_<s:v value="variant" />' />
+<%      } %>
+<table>
+<%      if (!prob->type) { %>
+<tr><td><s:_>Language</s:_>:</td><td>
+<select name="lang_id"><option value="">
+<%
+          if (!prob->custom_compile_cmd || !prob->custom_compile_cmd[0]) {
+          for (i = 1; i <= cs->max_lang; i++) {
+          if (!cs->langs[i]) continue; %>
+<option value='<s:v value="i"/>'><s:v escape="0" value="cs->langs[i]->short_name" /> - <s:v value="cs->langs[i]->long_name" checkExpr="" /></option>
+<%        }
+          } else {
+            for (i = 1; i <= cs->max_lang; ++i) {
+              if (cs->langs[i] && cs->langs[i]->enable_custom > 0) {
+                break;
+              }
+            }
+            if (i <= cs->max_lang) {
+%><option value='<s:v value="i"/>'><s:v escape="0" value="cs->langs[i]->short_name" /> - <s:v value="prob->custom_lang_name" checkExpr="" /></option><%
+            }
+          }
+%>
+</select></td></tr>
+<%        if (global->enable_eoln_select > 0) { %>
+<tr><td>EOLN Type:</td><td><select name="eoln_type">
+<option value="0"></option>
+<option value="1">LF (Unix/MacOS)</option>
+<option value="2">CRLF (Windows/DOS)</option>
+</select></td></tr>
+
+<%        }
+      }
+
+      switch (prob->type) {
+      case PROB_TYPE_STANDARD:
+      case PROB_TYPE_OUTPUT_ONLY:
+      case PROB_TYPE_TESTS: %>
+<tr><td><s:_>File</s:_></td><td><input type="file" name="file"/></td></tr>
+<%        break;
+      case PROB_TYPE_SHORT_ANSWER: %>
+<tr><td><s:_>Answer</s:_></td><td><input type="text" name="file"/></td></tr>
+<%        break;
+      case PROB_TYPE_TEXT_ANSWER: %>
+<tr><td colspan="2"><textarea name="file" rows="20" cols="60"></textarea></td></tr>
+<%        break;
+      case PROB_TYPE_SELECT_ONE:
+        /* FIXME: handle problem XML */
+        if (prob->alternative) {
+          for (i = 0; prob->alternative[i]; i++) { %>
+<tr><td><s:v value="i + 1" /></td><td><input type="radio" name="file" value='<s:v value="i + 1" />'/></td><td><s:v escape="false" value="prob->alternative[i]" /></td></tr>
+<%          }
+        }
+        break;
+      case PROB_TYPE_SELECT_MANY:
+        if (prob->alternative) {
+          for (i = 0; prob->alternative[i]; i++) { %>
+<tr><td><s:v value="i + 1" /></td><td><input type="checkbox" name='ans_<s:v value="i + 1" />' /></td><td><s:v escape="false" value="prob->alternative[i]" />%s</td></tr>
+<%          }
+        }
+        break;
+      case PROB_TYPE_CUSTOM:    /* form is a part of problem statement */
+        break;
+      } %>
+<tr><td><s:_>Send!</s:_></td><td><s:submit ac="submit-run" /></td></tr></table></s:form>
+
+<hr/><a name="submit"></a>
+<h2><s:_>Select another problem</s:_></h2>
+<s:form method="get">
+<table>
+<tr><td><s:_>Problem</s:_></td><td><select name="problem">
+<%      for (x = 1; x <= cs->max_prob; x++) {
+        if (!(prob = cs->probs[x])) continue;
+        if (prob->variant_num <= 0) { %>
+<option value='<s:v value="x" />'><s:v escape="false" value="prob->short_name" /> - <s:v value="prob->long_name" checkExpr="" /></option>
+<%        } else {
+          for (y = 1; y <= prob->variant_num; y++) { %>
+<option value='<s:v value="x" />_<s:v value="y"/>'><s:v escape="false" value="prob->short_name" /> - <s:v value="prob->long_name" checkExpr="" />, <s:_>Variant</s:_> <s:v value="y" /></option>
+<%          }
+        }
+      } %>
+</select></td><td><s:submit ac="main-page" label="Select problem" /></td></tr></table></form>
+<%
+      prob = 0;
+    }
+  }
+%>
+
+<%
+  if (opcaps_check(phr->caps, OPCAP_VIEW_CLAR) >= 0) {
+%>
+<hr/><h2><s:_>Messages</s:_><%
+    if (cs->external_review_enabled > 0 && phr->role >= USER_ROLE_JUDGE && opcaps_check(phr->caps, OPCAP_COMMENT_RUN) >= 0) {
+%> [<s:a url="PostapproveUrl"><s:_>Postapprove reviews</s:_></s:a>]<%
+    }
+%></h2>
+<%
+    ns_write_all_clars(out_f, phr, cnts, extra, filter_mode_clar,
+                       filter_first_clar_str, filter_last_clar_str);
+  }
+%>
+
+<%  if (opcaps_check(phr->caps, OPCAP_NEW_MESSAGE) >= 0) { %>
+<hr /><h2><s:_>Compose a message to all participants</s:_></h2>
+<s:form>
+<table>
+<tr><td><s:_>To user id</s:_>:</td><td><input type="text" size="16" name="msg_dest_id"/></td></tr>
+<tr><td><s:_>To user login</s:_>:</td><td><input type="text" size="32" name="msg_dest_login"/></td></tr>
+<tr><td><s:_>Subject</s:_>:</td><td><input type="text" size="64" name="msg_subj"/></td></tr>
+<%    if (start_time <= 0) { %>
+<tr><td><s:_>Do not show before the contest starts?</s:_></td><td><select name="msg_hide_flag"><option value="0">NO</option><option value="1">YES</option></select></td></tr>
+<%    } %>
+</table>
+<p><textarea name="msg_text" rows="20" cols="60"></textarea></p>
+<p><s:submit ac="priv-submit-clar" /></p></s:form>
+<%  } %>
+
+<hr/><a name="chgpasswd"></a>
+<h2><s:_>Change password</s:_></h2>
+<s:form>
+<table>
+<tr><td><s:_>Old password</s:_>:</td><td><input type="password" name="oldpasswd" size="16"/></td></tr>
+<tr><td><s:_>New password</s:_>:</td><td><input type="password" name="newpasswd1" size="16"/></td></tr>
+<tr><td><s:_>Retype new password</s:_>:</td><td><input type="password" name="newpasswd2" size="16"/></td></tr>
+<%
+#if CONF_ENABLE_TOTP - 0 == 1
+  if (phr->config->totp_key_dir || phr->config->require_admin_totp) {
+    struct userlist_pk_totp_control request = {
+      .request_id = ULS_TOTP_STATUS, .user_id = phr->user_id,
+      .cookie = phr->session_id, .client_key = phr->client_key,
+    };
+    struct userlist_pk_totp_status status = {};
+    if (ns_open_ul_connection(phr->fw_state) >= 0
+        && userlist_clnt_totp_control(ul_conn, &request, &status) == ULS_TOTP_STATUS_DATA
+        && status.enabled) {
+%>
+<tr><td><s:_>Authenticator code</s:_>:</td><td><input type="text" name="totp_code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" size="8" required="required" /> <s:_>Use a fresh code; a code already used to sign in cannot be reused.</s:_></td></tr>
+<%
+    }
+  }
+#endif
+%>
+<tr><td colspan="2"><s:submit ac="change-password" /></td></tr>
+</table></s:form>
+
+<%
+#if CONF_HAS_LIBINTL - 0 == 1
+  if (cs->global->enable_l10n) {
+%>
+
+<hr /><a name="chglanguage"></a><<s:v escape="false" value="cnts->team_head_style" />><s:_>Change language</s:_></<s:v escape="false" value="cnts->team_head_style" />>
+
+<s:form>
+<table><tr><td><s:_>Change language</s:_></td><td>
+<%    l10n_html_locale_select(out_f, phr->locale_id); %>
+</td><td><s:submit ac="change-language" /></td></tr></table></s:form>
+<%
+  }
+#endif /* CONF_HAS_LIBINTL */
+%>
+
+<%
+  struct timeval timestamp2;
+  gettimeofday(&timestamp2, NULL);
+  long long ts2 = timestamp2.tv_sec * 1000000LL + timestamp2.tv_usec;
+  tdiff = ts2 - phr->current_time_us;
+%>
+
+<div class="dotted"><p<s:v escape="false" value="cnts->team_par_style" />><s:_>Page generation time</s:_>: <s:v value="tdiff / 1000" /> <s:_>msec</s:_></p></div>
+<%@include "priv_footer.csp"
+%><%
+  l10n_resetlocale();
+  html_armor_free(&ab);
+%>
