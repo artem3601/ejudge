@@ -5,15 +5,16 @@
   if (fog_start_time < 0) fog_start_time = 0;
   if (!cs->global->disable_clars || !cs->global->disable_team_clars)
     unread_clars = serve_count_unread_clars(cs, phr->user_id, start_time);
-%><div class=<%
+%><div class="<%
   if (cs->clients_suspended) {
-%>"server_status_off"<%
+%>server_status_off<%
   } else if (unread_clars > 0 || summoned_count > 0) {
-%>"server_status_alarm"<%
+%>server_status_alarm<%
   } else {
-%>"server_status_on"<%
+%>server_status_on<%
   }
-%> id="statusLine">
+  if (horizontal_problem_navigation) { %> with-problem-navigation<% }
+%>" id="statusLine">
 <div id="currentTime"><s:v type="brief_time" value="cs->current_time" /></div><%
   if (summoned_count > 0) {
     fprintf(out_f, _(" / <b>%d summoned for defence runs</b>"),

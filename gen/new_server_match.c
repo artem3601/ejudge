@@ -5456,37 +5456,90 @@ int ns_match_action(const unsigned char *str)
       } else {
         if (c == 'j') {
           c = str[1];
-          if (c == 's') {
+          if (c == 'p') {
             c = str[2];
-            if (c == 'o') {
+            if (c == 'l') {
               c = str[3];
-              if (c == 'n') {
+              if (c == 'a') {
                 c = str[4];
-                if (c == '-') {
+                if (c == 'g') {
                   c = str[5];
-                  if (c == 'u') {
+                  if (c == '-') {
                     c = str[6];
-                    if (c == 's') {
+                    if (c == 'r') {
                       c = str[7];
                       if (c == 'e') {
                         c = str[8];
-                        if (c == 'r') {
+                        if (c == 'v') {
                           c = str[9];
-                          if (c == '-') {
+                          if (c == 'i') {
                             c = str[10];
-                            if (c == 's') {
+                            if (c == 'e') {
                               c = str[11];
-                              if (c == 't') {
+                              if (c == 'w') {
                                 c = str[12];
-                                if (c == 'a') {
-                                  c = str[13];
-                                  if (c == 't') {
-                                    c = str[14];
-                                    if (c == 'e') {
-                                      c = str[15];
-                                      if (!c) return NEW_SRV_ACTION_JSON_USER_STATE;
-                                      return 0;
-                                    }
+                                if (!c) return NEW_SRV_ACTION_JPLAG_REVIEW;
+                                return 0;
+                              }
+                              return 0;
+                            }
+                            return 0;
+                          }
+                          return 0;
+                        } else if (c < 'v') {
+                          if (c == 'p') {
+                            c = str[9];
+                            if (c == 'o') {
+                              c = str[10];
+                              if (c == 'r') {
+                                c = str[11];
+                                if (c == 't') {
+                                  c = str[12];
+                                  if (!c) return NEW_SRV_ACTION_JPLAG_REPORT;
+                                  return 0;
+                                }
+                                return 0;
+                              }
+                              return 0;
+                            }
+                            return 0;
+                          }
+                        } else {
+                        }
+                        return 0;
+                      }
+                      return 0;
+                    } else if (c < 'r') {
+                      if (c == 'p') {
+                        c = str[7];
+                        if (c == 'a') {
+                          c = str[8];
+                          if (c == 'g') {
+                            c = str[9];
+                            if (c == 'e') {
+                              c = str[10];
+                              if (!c) return NEW_SRV_ACTION_JPLAG_PAGE;
+                              return 0;
+                            }
+                            return 0;
+                          }
+                          return 0;
+                        }
+                        return 0;
+                      } else if (c < 'p') {
+                        if (c == 'd') {
+                          c = str[7];
+                          if (c == 'e') {
+                            c = str[8];
+                            if (c == 'l') {
+                              c = str[9];
+                              if (c == 'e') {
+                                c = str[10];
+                                if (c == 't') {
+                                  c = str[11];
+                                  if (c == 'e') {
+                                    c = str[12];
+                                    if (!c) return NEW_SRV_ACTION_JPLAG_DELETE;
                                     return 0;
                                   }
                                   return 0;
@@ -5499,9 +5552,30 @@ int ns_match_action(const unsigned char *str)
                           }
                           return 0;
                         }
+                      } else {
+                      }
+                    } else {
+                      if (c == 's') {
+                        c = str[7];
+                        if (c == 't') {
+                          c = str[8];
+                          if (c == 'a') {
+                            c = str[9];
+                            if (c == 'r') {
+                              c = str[10];
+                              if (c == 't') {
+                                c = str[11];
+                                if (!c) return NEW_SRV_ACTION_JPLAG_START;
+                                return 0;
+                              }
+                              return 0;
+                            }
+                            return 0;
+                          }
+                          return 0;
+                        }
                         return 0;
                       }
-                      return 0;
                     }
                     return 0;
                   }
@@ -5512,7 +5586,7 @@ int ns_match_action(const unsigned char *str)
               return 0;
             }
             return 0;
-          } else if (c < 's') {
+          } else if (c < 'p') {
             if (c == 'o') {
               c = str[2];
               if (c == 'b') {
@@ -5571,6 +5645,63 @@ int ns_match_action(const unsigned char *str)
               return 0;
             }
           } else {
+            if (c == 's') {
+              c = str[2];
+              if (c == 'o') {
+                c = str[3];
+                if (c == 'n') {
+                  c = str[4];
+                  if (c == '-') {
+                    c = str[5];
+                    if (c == 'u') {
+                      c = str[6];
+                      if (c == 's') {
+                        c = str[7];
+                        if (c == 'e') {
+                          c = str[8];
+                          if (c == 'r') {
+                            c = str[9];
+                            if (c == '-') {
+                              c = str[10];
+                              if (c == 's') {
+                                c = str[11];
+                                if (c == 't') {
+                                  c = str[12];
+                                  if (c == 'a') {
+                                    c = str[13];
+                                    if (c == 't') {
+                                      c = str[14];
+                                      if (c == 'e') {
+                                        c = str[15];
+                                        if (!c) return NEW_SRV_ACTION_JSON_USER_STATE;
+                                        return 0;
+                                      }
+                                      return 0;
+                                    }
+                                    return 0;
+                                  }
+                                  return 0;
+                                }
+                                return 0;
+                              }
+                              return 0;
+                            }
+                            return 0;
+                          }
+                          return 0;
+                        }
+                        return 0;
+                      }
+                      return 0;
+                    }
+                    return 0;
+                  }
+                  return 0;
+                }
+                return 0;
+              }
+              return 0;
+            }
           }
           return 0;
         }
@@ -13486,43 +13617,35 @@ int ns_match_action(const unsigned char *str)
                   } else if (c < 's') {
                     if (c == '-') {
                       c = str[5];
-                      if (c == 'r') {
+                      if (c == 'p') {
                         c = str[6];
-                        if (c == 'u') {
+                        if (c == 'r') {
                           c = str[7];
-                          if (c == 'n') {
+                          if (c == 'o') {
                             c = str[8];
-                            if (c == '-') {
+                            if (c == 'b') {
                               c = str[9];
-                              if (c == 'h') {
+                              if (c == 'l') {
                                 c = str[10];
                                 if (c == 'e') {
                                   c = str[11];
-                                  if (c == 'a') {
+                                  if (c == 'm') {
                                     c = str[12];
-                                    if (c == 'd') {
+                                    if (c == '-') {
                                       c = str[13];
-                                      if (c == 'e') {
+                                      if (c == 's') {
                                         c = str[14];
-                                        if (c == 'r') {
+                                        if (c == 'u') {
                                           c = str[15];
-                                          if (c == 's') {
+                                          if (c == 'b') {
                                             c = str[16];
-                                            if (c == '-') {
+                                            if (c == 'm') {
                                               c = str[17];
-                                              if (c == 'p') {
+                                              if (c == 'i') {
                                                 c = str[18];
-                                                if (c == 'a') {
+                                                if (c == 't') {
                                                   c = str[19];
-                                                  if (c == 'g') {
-                                                    c = str[20];
-                                                    if (c == 'e') {
-                                                      c = str[21];
-                                                      if (!c) return NEW_SRV_ACTION_USER_RUN_HEADERS_PAGE;
-                                                      return 0;
-                                                    }
-                                                    return 0;
-                                                  }
+                                                  if (!c) return NEW_SRV_ACTION_USER_PROBLEM_SUBMIT;
                                                   return 0;
                                                 }
                                                 return 0;
@@ -13530,176 +13653,6 @@ int ns_match_action(const unsigned char *str)
                                               return 0;
                                             }
                                             return 0;
-                                          } else if (c < 's') {
-                                            if (c == '-') {
-                                              c = str[16];
-                                              if (c == 'd') {
-                                                c = str[17];
-                                                if (c == 'e') {
-                                                  c = str[18];
-                                                  if (c == 'l') {
-                                                    c = str[19];
-                                                    if (c == 'e') {
-                                                      c = str[20];
-                                                      if (c == 't') {
-                                                        c = str[21];
-                                                        if (c == 'e') {
-                                                          c = str[22];
-                                                          if (!c) return NEW_SRV_ACTION_USER_RUN_HEADER_DELETE;
-                                                          return 0;
-                                                        }
-                                                        return 0;
-                                                      }
-                                                      return 0;
-                                                    }
-                                                    return 0;
-                                                  }
-                                                  return 0;
-                                                }
-                                                return 0;
-                                              } else if (c < 'd') {
-                                                if (c == 'c') {
-                                                  c = str[17];
-                                                  if (c == 'l') {
-                                                    c = str[18];
-                                                    if (c == 'e') {
-                                                      c = str[19];
-                                                      if (c == 'a') {
-                                                        c = str[20];
-                                                        if (c == 'r') {
-                                                          c = str[21];
-                                                          if (c == '-') {
-                                                            c = str[22];
-                                                            if (c == 's') {
-                                                              c = str[23];
-                                                              if (c == 't') {
-                                                                c = str[24];
-                                                                if (c == 'o') {
-                                                                  c = str[25];
-                                                                  if (c == 'p') {
-                                                                    c = str[26];
-                                                                    if (c == '-') {
-                                                                      c = str[27];
-                                                                      if (c == 't') {
-                                                                        c = str[28];
-                                                                        if (c == 'i') {
-                                                                          c = str[29];
-                                                                          if (c == 'm') {
-                                                                            c = str[30];
-                                                                            if (c == 'e') {
-                                                                              c = str[31];
-                                                                              if (!c) return NEW_SRV_ACTION_USER_RUN_HEADER_CLEAR_STOP_TIME;
-                                                                              return 0;
-                                                                            }
-                                                                            return 0;
-                                                                          }
-                                                                          return 0;
-                                                                        }
-                                                                        return 0;
-                                                                      }
-                                                                      return 0;
-                                                                    }
-                                                                    return 0;
-                                                                  }
-                                                                  return 0;
-                                                                }
-                                                                return 0;
-                                                              }
-                                                              return 0;
-                                                            }
-                                                            return 0;
-                                                          }
-                                                          return 0;
-                                                        }
-                                                        return 0;
-                                                      }
-                                                      return 0;
-                                                    }
-                                                    return 0;
-                                                  } else if (c < 'l') {
-                                                    if (c == 'h') {
-                                                      c = str[18];
-                                                      if (c == 'a') {
-                                                        c = str[19];
-                                                        if (c == 'n') {
-                                                          c = str[20];
-                                                          if (c == 'g') {
-                                                            c = str[21];
-                                                            if (c == 'e') {
-                                                              c = str[22];
-                                                              if (c == '-') {
-                                                                c = str[23];
-                                                                if (c == 'd') {
-                                                                  c = str[24];
-                                                                  if (c == 'u') {
-                                                                    c = str[25];
-                                                                    if (c == 'r') {
-                                                                      c = str[26];
-                                                                      if (c == 'a') {
-                                                                        c = str[27];
-                                                                        if (c == 't') {
-                                                                          c = str[28];
-                                                                          if (c == 'i') {
-                                                                            c = str[29];
-                                                                            if (c == 'o') {
-                                                                              c = str[30];
-                                                                              if (c == 'n') {
-                                                                                c = str[31];
-                                                                                if (!c) return NEW_SRV_ACTION_USER_RUN_HEADER_CHANGE_DURATION;
-                                                                                return 0;
-                                                                              }
-                                                                              return 0;
-                                                                            }
-                                                                            return 0;
-                                                                          }
-                                                                          return 0;
-                                                                        }
-                                                                        return 0;
-                                                                      }
-                                                                      return 0;
-                                                                    }
-                                                                    return 0;
-                                                                  }
-                                                                  return 0;
-                                                                }
-                                                                return 0;
-                                                              }
-                                                              return 0;
-                                                            }
-                                                            return 0;
-                                                          }
-                                                          return 0;
-                                                        }
-                                                        return 0;
-                                                      }
-                                                      return 0;
-                                                    }
-                                                  } else {
-                                                  }
-                                                  return 0;
-                                                }
-                                              } else {
-                                                if (c == 'p') {
-                                                  c = str[17];
-                                                  if (c == 'a') {
-                                                    c = str[18];
-                                                    if (c == 'g') {
-                                                      c = str[19];
-                                                      if (c == 'e') {
-                                                        c = str[20];
-                                                        if (!c) return NEW_SRV_ACTION_USER_RUN_HEADER_PAGE;
-                                                        return 0;
-                                                      }
-                                                      return 0;
-                                                    }
-                                                    return 0;
-                                                  }
-                                                  return 0;
-                                                }
-                                              }
-                                              return 0;
-                                            }
-                                          } else {
                                           }
                                           return 0;
                                         }
@@ -13720,7 +13673,7 @@ int ns_match_action(const unsigned char *str)
                           return 0;
                         }
                         return 0;
-                      } else if (c < 'r') {
+                      } else if (c < 'p') {
                         if (c == 'c') {
                           c = str[6];
                           if (c == 'o') {
@@ -13835,6 +13788,241 @@ int ns_match_action(const unsigned char *str)
                           return 0;
                         }
                       } else {
+                        if (c == 'r') {
+                          c = str[6];
+                          if (c == 'u') {
+                            c = str[7];
+                            if (c == 'n') {
+                              c = str[8];
+                              if (c == '-') {
+                                c = str[9];
+                                if (c == 'h') {
+                                  c = str[10];
+                                  if (c == 'e') {
+                                    c = str[11];
+                                    if (c == 'a') {
+                                      c = str[12];
+                                      if (c == 'd') {
+                                        c = str[13];
+                                        if (c == 'e') {
+                                          c = str[14];
+                                          if (c == 'r') {
+                                            c = str[15];
+                                            if (c == 's') {
+                                              c = str[16];
+                                              if (c == '-') {
+                                                c = str[17];
+                                                if (c == 'p') {
+                                                  c = str[18];
+                                                  if (c == 'a') {
+                                                    c = str[19];
+                                                    if (c == 'g') {
+                                                      c = str[20];
+                                                      if (c == 'e') {
+                                                        c = str[21];
+                                                        if (!c) return NEW_SRV_ACTION_USER_RUN_HEADERS_PAGE;
+                                                        return 0;
+                                                      }
+                                                      return 0;
+                                                    }
+                                                    return 0;
+                                                  }
+                                                  return 0;
+                                                }
+                                                return 0;
+                                              }
+                                              return 0;
+                                            } else if (c < 's') {
+                                              if (c == '-') {
+                                                c = str[16];
+                                                if (c == 'd') {
+                                                  c = str[17];
+                                                  if (c == 'e') {
+                                                    c = str[18];
+                                                    if (c == 'l') {
+                                                      c = str[19];
+                                                      if (c == 'e') {
+                                                        c = str[20];
+                                                        if (c == 't') {
+                                                          c = str[21];
+                                                          if (c == 'e') {
+                                                            c = str[22];
+                                                            if (!c) return NEW_SRV_ACTION_USER_RUN_HEADER_DELETE;
+                                                            return 0;
+                                                          }
+                                                          return 0;
+                                                        }
+                                                        return 0;
+                                                      }
+                                                      return 0;
+                                                    }
+                                                    return 0;
+                                                  }
+                                                  return 0;
+                                                } else if (c < 'd') {
+                                                  if (c == 'c') {
+                                                    c = str[17];
+                                                    if (c == 'l') {
+                                                      c = str[18];
+                                                      if (c == 'e') {
+                                                        c = str[19];
+                                                        if (c == 'a') {
+                                                          c = str[20];
+                                                          if (c == 'r') {
+                                                            c = str[21];
+                                                            if (c == '-') {
+                                                              c = str[22];
+                                                              if (c == 's') {
+                                                                c = str[23];
+                                                                if (c == 't') {
+                                                                  c = str[24];
+                                                                  if (c == 'o') {
+                                                                    c = str[25];
+                                                                    if (c == 'p') {
+                                                                      c = str[26];
+                                                                      if (c == '-') {
+                                                                        c = str[27];
+                                                                        if (c == 't') {
+                                                                          c = str[28];
+                                                                          if (c == 'i') {
+                                                                            c = str[29];
+                                                                            if (c == 'm') {
+                                                                              c = str[30];
+                                                                              if (c == 'e') {
+                                                                                c = str[31];
+                                                                                if (!c) return NEW_SRV_ACTION_USER_RUN_HEADER_CLEAR_STOP_TIME;
+                                                                                return 0;
+                                                                              }
+                                                                              return 0;
+                                                                            }
+                                                                            return 0;
+                                                                          }
+                                                                          return 0;
+                                                                        }
+                                                                        return 0;
+                                                                      }
+                                                                      return 0;
+                                                                    }
+                                                                    return 0;
+                                                                  }
+                                                                  return 0;
+                                                                }
+                                                                return 0;
+                                                              }
+                                                              return 0;
+                                                            }
+                                                            return 0;
+                                                          }
+                                                          return 0;
+                                                        }
+                                                        return 0;
+                                                      }
+                                                      return 0;
+                                                    } else if (c < 'l') {
+                                                      if (c == 'h') {
+                                                        c = str[18];
+                                                        if (c == 'a') {
+                                                          c = str[19];
+                                                          if (c == 'n') {
+                                                            c = str[20];
+                                                            if (c == 'g') {
+                                                              c = str[21];
+                                                              if (c == 'e') {
+                                                                c = str[22];
+                                                                if (c == '-') {
+                                                                  c = str[23];
+                                                                  if (c == 'd') {
+                                                                    c = str[24];
+                                                                    if (c == 'u') {
+                                                                      c = str[25];
+                                                                      if (c == 'r') {
+                                                                        c = str[26];
+                                                                        if (c == 'a') {
+                                                                          c = str[27];
+                                                                          if (c == 't') {
+                                                                            c = str[28];
+                                                                            if (c == 'i') {
+                                                                              c = str[29];
+                                                                              if (c == 'o') {
+                                                                                c = str[30];
+                                                                                if (c == 'n') {
+                                                                                  c = str[31];
+                                                                                  if (!c) return NEW_SRV_ACTION_USER_RUN_HEADER_CHANGE_DURATION;
+                                                                                  return 0;
+                                                                                }
+                                                                                return 0;
+                                                                              }
+                                                                              return 0;
+                                                                            }
+                                                                            return 0;
+                                                                          }
+                                                                          return 0;
+                                                                        }
+                                                                        return 0;
+                                                                      }
+                                                                      return 0;
+                                                                    }
+                                                                    return 0;
+                                                                  }
+                                                                  return 0;
+                                                                }
+                                                                return 0;
+                                                              }
+                                                              return 0;
+                                                            }
+                                                            return 0;
+                                                          }
+                                                          return 0;
+                                                        }
+                                                        return 0;
+                                                      }
+                                                    } else {
+                                                    }
+                                                    return 0;
+                                                  }
+                                                } else {
+                                                  if (c == 'p') {
+                                                    c = str[17];
+                                                    if (c == 'a') {
+                                                      c = str[18];
+                                                      if (c == 'g') {
+                                                        c = str[19];
+                                                        if (c == 'e') {
+                                                          c = str[20];
+                                                          if (!c) return NEW_SRV_ACTION_USER_RUN_HEADER_PAGE;
+                                                          return 0;
+                                                        }
+                                                        return 0;
+                                                      }
+                                                      return 0;
+                                                    }
+                                                    return 0;
+                                                  }
+                                                }
+                                                return 0;
+                                              }
+                                            } else {
+                                            }
+                                            return 0;
+                                          }
+                                          return 0;
+                                        }
+                                        return 0;
+                                      }
+                                      return 0;
+                                    }
+                                    return 0;
+                                  }
+                                  return 0;
+                                }
+                                return 0;
+                              }
+                              return 0;
+                            }
+                            return 0;
+                          }
+                          return 0;
+                        }
                       }
                       return 0;
                     }
@@ -14210,32 +14398,43 @@ int ns_match_action(const unsigned char *str)
             } else if (c < 'o') {
               if (c == 'e') {
                 c = str[2];
-                if (c == 's') {
+                if (c == 'l') {
                   c = str[3];
-                  if (c == 't') {
+                  if (c == 'e') {
                     c = str[4];
-                    if (c == 'i') {
+                    if (c == 'g') {
                       c = str[5];
-                      if (c == 'n') {
+                      if (c == 'r') {
                         c = str[6];
-                        if (c == 'g') {
+                        if (c == 'a') {
                           c = str[7];
-                          if (c == '-') {
+                          if (c == 'm') {
                             c = str[8];
-                            if (c == 'u') {
+                            if (c == '-') {
                               c = str[9];
-                              if (c == 'p') {
+                              if (c == 'r') {
                                 c = str[10];
-                                if (!c) return NEW_SRV_ACTION_TESTING_UP;
-                                if (c == '-') {
+                                if (c == 'e') {
                                   c = str[11];
-                                  if (c == 'a') {
+                                  if (c == 'g') {
                                     c = str[12];
-                                    if (c == 'l') {
+                                    if (c == 'i') {
                                       c = str[13];
-                                      if (c == 'l') {
+                                      if (c == 's') {
                                         c = str[14];
-                                        if (!c) return NEW_SRV_ACTION_TESTING_UP_ALL;
+                                        if (c == 't') {
+                                          c = str[15];
+                                          if (c == 'e') {
+                                            c = str[16];
+                                            if (c == 'r') {
+                                              c = str[17];
+                                              if (!c) return NEW_SRV_ACTION_TELEGRAM_REGISTER;
+                                              return 0;
+                                            }
+                                            return 0;
+                                          }
+                                          return 0;
+                                        }
                                         return 0;
                                       }
                                       return 0;
@@ -14247,82 +14446,6 @@ int ns_match_action(const unsigned char *str)
                                 return 0;
                               }
                               return 0;
-                            } else if (c < 'u') {
-                              if (c == 'd') {
-                                c = str[9];
-                                if (c == 'o') {
-                                  c = str[10];
-                                  if (c == 'w') {
-                                    c = str[11];
-                                    if (c == 'n') {
-                                      c = str[12];
-                                      if (!c) return NEW_SRV_ACTION_TESTING_DOWN;
-                                      if (c == '-') {
-                                        c = str[13];
-                                        if (c == 'a') {
-                                          c = str[14];
-                                          if (c == 'l') {
-                                            c = str[15];
-                                            if (c == 'l') {
-                                              c = str[16];
-                                              if (!c) return NEW_SRV_ACTION_TESTING_DOWN_ALL;
-                                              return 0;
-                                            }
-                                            return 0;
-                                          }
-                                          return 0;
-                                        }
-                                        return 0;
-                                      }
-                                      return 0;
-                                    }
-                                    return 0;
-                                  }
-                                  return 0;
-                                } else if (c < 'o') {
-                                  if (c == 'e') {
-                                    c = str[10];
-                                    if (c == 'l') {
-                                      c = str[11];
-                                      if (c == 'e') {
-                                        c = str[12];
-                                        if (c == 't') {
-                                          c = str[13];
-                                          if (c == 'e') {
-                                            c = str[14];
-                                            if (!c) return NEW_SRV_ACTION_TESTING_DELETE;
-                                            if (c == '-') {
-                                              c = str[15];
-                                              if (c == 'a') {
-                                                c = str[16];
-                                                if (c == 'l') {
-                                                  c = str[17];
-                                                  if (c == 'l') {
-                                                    c = str[18];
-                                                    if (!c) return NEW_SRV_ACTION_TESTING_DELETE_ALL;
-                                                    return 0;
-                                                  }
-                                                  return 0;
-                                                }
-                                                return 0;
-                                              }
-                                              return 0;
-                                            }
-                                            return 0;
-                                          }
-                                          return 0;
-                                        }
-                                        return 0;
-                                      }
-                                      return 0;
-                                    }
-                                    return 0;
-                                  }
-                                } else {
-                                }
-                                return 0;
-                              }
-                            } else {
                             }
                             return 0;
                           }
@@ -14331,105 +14454,74 @@ int ns_match_action(const unsigned char *str)
                         return 0;
                       }
                       return 0;
-                    } else if (c < 'i') {
-                      if (c == '-') {
-                        c = str[5];
-                        if (c == 's') {
-                          c = str[6];
-                          if (c == 'u') {
-                            c = str[7];
-                            if (c == 's') {
-                              c = str[8];
-                              if (c == 'p') {
-                                c = str[9];
-                                if (c == 'e') {
-                                  c = str[10];
-                                  if (c == 'n') {
-                                    c = str[11];
-                                    if (c == 'd') {
-                                      c = str[12];
-                                      if (!c) return NEW_SRV_ACTION_TEST_SUSPEND;
-                                      return 0;
-                                    }
-                                    return 0;
-                                  }
-                                  return 0;
-                                }
-                                return 0;
-                              }
-                              return 0;
-                            }
-                            return 0;
-                          }
-                          return 0;
-                        } else if (c < 's') {
-                          if (c == 'r') {
-                            c = str[6];
-                            if (c == 'e') {
-                              c = str[7];
-                              if (c == 's') {
-                                c = str[8];
-                                if (c == 'u') {
-                                  c = str[9];
-                                  if (c == 'm') {
-                                    c = str[10];
-                                    if (c == 'e') {
-                                      c = str[11];
-                                      if (!c) return NEW_SRV_ACTION_TEST_RESUME;
-                                      return 0;
-                                    }
-                                    return 0;
-                                  }
-                                  return 0;
-                                }
-                                return 0;
-                              }
-                              return 0;
-                            }
-                            return 0;
-                          }
-                        } else {
-                        }
-                        return 0;
-                      }
-                    } else {
                     }
                     return 0;
                   }
                   return 0;
-                } else if (c < 's') {
-                  if (c == 'l') {
+                } else if (c < 'l') {
+                  if (c == 'a') {
                     c = str[3];
-                    if (c == 'e') {
+                    if (c == 'm') {
                       c = str[4];
-                      if (c == 'g') {
+                      if (c == '-') {
                         c = str[5];
-                        if (c == 'r') {
+                        if (c == 'n') {
                           c = str[6];
                           if (c == 'a') {
                             c = str[7];
                             if (c == 'm') {
                               c = str[8];
-                              if (c == '-') {
+                              if (c == 'e') {
                                 c = str[9];
-                                if (c == 'r') {
+                                if (c == '-') {
                                   c = str[10];
-                                  if (c == 'e') {
+                                  if (c == 's') {
                                     c = str[11];
-                                    if (c == 'g') {
+                                    if (c == 'e') {
                                       c = str[12];
-                                      if (c == 'i') {
+                                      if (c == 't') {
                                         c = str[13];
-                                        if (c == 's') {
+                                        if (c == 'u') {
                                           c = str[14];
-                                          if (c == 't') {
+                                          if (c == 'p') {
                                             c = str[15];
-                                            if (c == 'e') {
+                                            if (c == '-') {
                                               c = str[16];
-                                              if (c == 'r') {
+                                              if (c == 's') {
                                                 c = str[17];
-                                                if (!c) return NEW_SRV_ACTION_TELEGRAM_REGISTER;
+                                                if (c == 'a') {
+                                                  c = str[18];
+                                                  if (c == 'v') {
+                                                    c = str[19];
+                                                    if (c == 'e') {
+                                                      c = str[20];
+                                                      if (!c) return NEW_SRV_ACTION_TEAM_NAME_SETUP_SAVE;
+                                                      return 0;
+                                                    }
+                                                    return 0;
+                                                  }
+                                                  return 0;
+                                                }
                                                 return 0;
+                                              } else if (c < 's') {
+                                                if (c == 'p') {
+                                                  c = str[17];
+                                                  if (c == 'a') {
+                                                    c = str[18];
+                                                    if (c == 'g') {
+                                                      c = str[19];
+                                                      if (c == 'e') {
+                                                        c = str[20];
+                                                        if (!c) return NEW_SRV_ACTION_TEAM_NAME_SETUP_PAGE;
+                                                        return 0;
+                                                      }
+                                                      return 0;
+                                                    }
+                                                    return 0;
+                                                  }
+                                                  return 0;
+                                                }
+                                              } else {
                                               }
                                               return 0;
                                             }
@@ -14460,6 +14552,194 @@ int ns_match_action(const unsigned char *str)
                     return 0;
                   }
                 } else {
+                  if (c == 's') {
+                    c = str[3];
+                    if (c == 't') {
+                      c = str[4];
+                      if (c == 'i') {
+                        c = str[5];
+                        if (c == 'n') {
+                          c = str[6];
+                          if (c == 'g') {
+                            c = str[7];
+                            if (c == '-') {
+                              c = str[8];
+                              if (c == 'u') {
+                                c = str[9];
+                                if (c == 'p') {
+                                  c = str[10];
+                                  if (!c) return NEW_SRV_ACTION_TESTING_UP;
+                                  if (c == '-') {
+                                    c = str[11];
+                                    if (c == 'a') {
+                                      c = str[12];
+                                      if (c == 'l') {
+                                        c = str[13];
+                                        if (c == 'l') {
+                                          c = str[14];
+                                          if (!c) return NEW_SRV_ACTION_TESTING_UP_ALL;
+                                          return 0;
+                                        }
+                                        return 0;
+                                      }
+                                      return 0;
+                                    }
+                                    return 0;
+                                  }
+                                  return 0;
+                                }
+                                return 0;
+                              } else if (c < 'u') {
+                                if (c == 'd') {
+                                  c = str[9];
+                                  if (c == 'o') {
+                                    c = str[10];
+                                    if (c == 'w') {
+                                      c = str[11];
+                                      if (c == 'n') {
+                                        c = str[12];
+                                        if (!c) return NEW_SRV_ACTION_TESTING_DOWN;
+                                        if (c == '-') {
+                                          c = str[13];
+                                          if (c == 'a') {
+                                            c = str[14];
+                                            if (c == 'l') {
+                                              c = str[15];
+                                              if (c == 'l') {
+                                                c = str[16];
+                                                if (!c) return NEW_SRV_ACTION_TESTING_DOWN_ALL;
+                                                return 0;
+                                              }
+                                              return 0;
+                                            }
+                                            return 0;
+                                          }
+                                          return 0;
+                                        }
+                                        return 0;
+                                      }
+                                      return 0;
+                                    }
+                                    return 0;
+                                  } else if (c < 'o') {
+                                    if (c == 'e') {
+                                      c = str[10];
+                                      if (c == 'l') {
+                                        c = str[11];
+                                        if (c == 'e') {
+                                          c = str[12];
+                                          if (c == 't') {
+                                            c = str[13];
+                                            if (c == 'e') {
+                                              c = str[14];
+                                              if (!c) return NEW_SRV_ACTION_TESTING_DELETE;
+                                              if (c == '-') {
+                                                c = str[15];
+                                                if (c == 'a') {
+                                                  c = str[16];
+                                                  if (c == 'l') {
+                                                    c = str[17];
+                                                    if (c == 'l') {
+                                                      c = str[18];
+                                                      if (!c) return NEW_SRV_ACTION_TESTING_DELETE_ALL;
+                                                      return 0;
+                                                    }
+                                                    return 0;
+                                                  }
+                                                  return 0;
+                                                }
+                                                return 0;
+                                              }
+                                              return 0;
+                                            }
+                                            return 0;
+                                          }
+                                          return 0;
+                                        }
+                                        return 0;
+                                      }
+                                      return 0;
+                                    }
+                                  } else {
+                                  }
+                                  return 0;
+                                }
+                              } else {
+                              }
+                              return 0;
+                            }
+                            return 0;
+                          }
+                          return 0;
+                        }
+                        return 0;
+                      } else if (c < 'i') {
+                        if (c == '-') {
+                          c = str[5];
+                          if (c == 's') {
+                            c = str[6];
+                            if (c == 'u') {
+                              c = str[7];
+                              if (c == 's') {
+                                c = str[8];
+                                if (c == 'p') {
+                                  c = str[9];
+                                  if (c == 'e') {
+                                    c = str[10];
+                                    if (c == 'n') {
+                                      c = str[11];
+                                      if (c == 'd') {
+                                        c = str[12];
+                                        if (!c) return NEW_SRV_ACTION_TEST_SUSPEND;
+                                        return 0;
+                                      }
+                                      return 0;
+                                    }
+                                    return 0;
+                                  }
+                                  return 0;
+                                }
+                                return 0;
+                              }
+                              return 0;
+                            }
+                            return 0;
+                          } else if (c < 's') {
+                            if (c == 'r') {
+                              c = str[6];
+                              if (c == 'e') {
+                                c = str[7];
+                                if (c == 's') {
+                                  c = str[8];
+                                  if (c == 'u') {
+                                    c = str[9];
+                                    if (c == 'm') {
+                                      c = str[10];
+                                      if (c == 'e') {
+                                        c = str[11];
+                                        if (!c) return NEW_SRV_ACTION_TEST_RESUME;
+                                        return 0;
+                                      }
+                                      return 0;
+                                    }
+                                    return 0;
+                                  }
+                                  return 0;
+                                }
+                                return 0;
+                              }
+                              return 0;
+                            }
+                          } else {
+                          }
+                          return 0;
+                        }
+                      } else {
+                      }
+                      return 0;
+                    }
+                    return 0;
+                  }
                 }
                 return 0;
               }

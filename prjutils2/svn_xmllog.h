@@ -1,6 +1,7 @@
 /* $Id$ */
 
-/* Copyright (C) 2006-2010 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 2006-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 #ifndef __SVN_XMLLOG_H__
 #define __SVN_XMLLOG_H__

@@ -1,4 +1,5 @@
 <%
+  int horizontal_problem_navigation __attribute__((unused)) = 0;
   int retval __attribute__((unused)) = 0;
   struct contest_extra *extra __attribute__((unused)) = phr?phr->extra:NULL;
   serve_state_t cs __attribute__((unused)) = extra?extra->serve_state:NULL;

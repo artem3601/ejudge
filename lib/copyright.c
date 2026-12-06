@@ -1,6 +1,7 @@
 /* -*- mode: c -*- */
 
 /* Copyright (C) 2003-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify
@@ -32,13 +33,17 @@
 static void
 make_copyright(unsigned char *buf, size_t size)
 {
-  snprintf(buf, size,
+  int used = snprintf(buf, size,
            _("<p class=\"ejudge_copyright\">This is <a href=\"%s\"><b>ejudge</b></a> contest administration system, version %s, compiled %s.</p>\n"
              "<p class=\"ejudge_copyright\">This program is copyright &copy; %s Alexander Chernov.</p>\n"
              "<p class=\"ejudge_copyright\">"
              "This program is free software; you can redistribute it and/or modify it under the terms of the <a href=\"http://www.gnu.org/licenses/gpl.html\">GNU General Public License</a> as published by the <a href=\"http://www.fsf.org\">Free Software Foundation</a>; either version 2 of the License, or (at your option) any later version.</p>\n"),
            "https://ejudge.ru",
            compile_version, compile_date, "2000-2026");
+  if (used >= 0 && (size_t) used < size) {
+    snprintf(buf + used, size - used,
+             "<p class=\"ejudge_copyright\">Modified by Artem Mirijanyan.</p>\n");
+  }
 }
 
 static unsigned char *copyright_str = 0;
@@ -64,7 +69,8 @@ write_copyright_short(FILE *out_f)
 {
   fprintf(out_f,
           "<p class=\"ejudge_copyright\"><a href=\"%s\">ejudge %s (%s)</a>.</p>\n"
-          "<p class=\"ejudge_copyright\">Copyright &copy; %s Alexander Chernov.</p>\n",
+          "<p class=\"ejudge_copyright\">Copyright &copy; %s Alexander Chernov.</p>\n"
+          "<p class=\"ejudge_copyright\">Modified by Artem Mirijanyan.</p>\n",
           "https://ejudge.ru",
           compile_version, compile_date, "2000-2026");
 }

@@ -1,6 +1,7 @@
 /* -*- mode: c -*- */
 
-/* Copyright (C) 2002-2024 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 2002-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify
@@ -45,6 +46,13 @@
 #include "ejudge/sha256utils.h"
 #include "ejudge/userlist_bin.h"
 #include "ejudge/ej_uuid.h"
+#include "ejudge/totp.h"
+
+#if CONF_ENABLE_TOTP - 0 == 1
+#include <openssl/crypto.h>
+#include <openssl/evp.h>
+#include <openssl/rand.h>
+#endif
 
 #include "ejudge/xalloc.h"
 #include "ejudge/logger.h"
@@ -65,6 +73,8 @@
 #include <signal.h>
 #include <fcntl.h>
 #include <stdarg.h>
+#include <stddef.h>
+#include <limits.h>
 #include <string.h>
 #include <zlib.h>
 #include <pwd.h>
@@ -165,6 +175,8 @@ struct client_state
   ej_ip_t ip;
   int ssl;
   int cnts_login;               /* 1, if logged to contest */
+  int auth_watch;
+  int auth_changed;
 
   // user capabilities
   //opcap_t caps;
@@ -544,6 +556,43 @@ link_client_state(struct client_state *p)
 
 #define dflt_iface ((struct uldb_plugin_iface*)(uldb_default->iface))
 
+static int current_mfa_user_id;
+static time_t current_mfa_expire;
+static int current_password_user_id;
+static int current_password_command;
+static int totp_before_password(struct client_state *, int, int, int);
+static void totp_password_changed(struct client_state *, int);
+struct totp_primary_request
+{
+  struct client_state *client;
+  int command;
+  int enroll;
+};
+static struct totp_primary_request *totp_primary_request;
+
+struct totp_cookie_context
+{
+  int user_id;
+  ej_ip_t ip;
+  int ssl;
+  ej_cookie_t cookie;
+  ej_cookie_t client_key;
+  time_t expire;
+  int contest_id;
+  int auth_contest_id;
+  int locale_id;
+  int priv_level;
+  int role;
+  int team_login;
+  int is_ws;
+  int is_job;
+  int command;
+};
+static int totp_start_primary(struct client_state *, const struct totp_cookie_context *);
+static int new_cookie_with_totp(int, const ej_ip_t *, int, ej_cookie_t, ej_cookie_t,
+                                time_t, int, int, int, int, int, int, int, int,
+                                const struct userlist_cookie **);
+
 #define plugin_func(func) (dflt_iface->func)
 
 #define plugin_call(func, ...) (dflt_iface->func)(uldb_default->data, __VA_ARGS__)
@@ -562,7 +611,7 @@ link_client_state(struct client_state *p)
 #define default_get_login(a) dflt_iface->get_login(uldb_default->data, a)
 #define default_new_user(a,b,c,d,e,f,g,h,i,j,k,l,m) dflt_iface->new_user(uldb_default->data, a, b, c, d, e, f, g, h, i, j, k, l, m)
 #define default_remove_user(a) dflt_iface->remove_user(uldb_default->data, a)
-#define default_get_cookie(a, b, c) dflt_iface->get_cookie(uldb_default->data, a, b, c)
+#define default_get_cookie(a, b, c) get_cookie_with_totp(a, b, c)
 #define default_new_cookie(a, b, c, d, e, f, g, h, i, j, k, l) dflt_iface->new_cookie(uldb_default->data, a, b, c, d, e, f, g, h, i, j, k, l)
 #define default_remove_cookie(a) dflt_iface->remove_cookie(uldb_default->data, a)
 #define default_remove_user_cookies(a) dflt_iface->remove_user_cookies(uldb_default->data, a)
@@ -614,7 +663,72 @@ link_client_state(struct client_state *p)
 #define default_get_user_count(a, b, c, d, e, f, g) dflt_iface->get_user_count(uldb_default->data, a, b, c, d, e, f, g)
 #define default_get_group_iterator_2(a, b, c) dflt_iface->get_group_iterator_2(uldb_default->data, a, b, c)
 #define default_get_group_count(a, b) dflt_iface->get_group_count(uldb_default->data, a, b)
-#define default_new_cookie_2(a, b, c, d, e, f, g, h, i, j, k, l, m, n, o) dflt_iface->new_cookie_2(uldb_default->data, a, b, c, d, e, f, g, h, i, j, k, l, m, n, o)
+#define default_new_cookie_2(a, b, c, d, e, f, g, h, i, j, k, l, m, n, o) new_cookie_with_totp(a, b, c, d, e, f, g, h, i, j, k, l, m, n, o)
+
+static int
+totp_backend_available(void)
+{
+  return dflt_iface->b.b.size >= offsetof(struct uldb_plugin_iface, set_cookie_mfa) + sizeof(dflt_iface->set_cookie_mfa)
+    && dflt_iface->get_totp && dflt_iface->put_totp && dflt_iface->set_cookie_mfa;
+}
+
+static int
+totp_needed(int user_id, int priv_level)
+{
+  if (!totp_backend_available()) {
+    return config->totp_key_dir || config->require_admin_totp ? -1 : 0;
+  }
+  struct userlist_totp value = {};
+  if (dflt_iface->get_totp(uldb_default->data, user_id, &value) < 0) return -1;
+  return value.enabled || value.required
+    || (config->require_admin_totp && priv_level >= PRIV_LEVEL_ADMIN);
+}
+
+static int
+get_cookie_with_totp(ej_cookie_t cookie, ej_cookie_t client_key, const struct userlist_cookie **p_cookie)
+{
+  const struct userlist_cookie *value = NULL;
+  int result = dflt_iface->get_cookie(uldb_default->data, cookie, client_key, &value);
+  if (p_cookie) *p_cookie = NULL;
+  if (result < 0 || !value) return -1;
+  if (value->recovery) return -1;
+  int needed = totp_needed(value->user_id, value->priv_level);
+  if (needed < 0 || (needed && value->mfa_level != 1)) return -1;
+  if (totp_backend_available() && value->mfa_level == 1 && !value->is_ws && !value->is_job) {
+    current_mfa_user_id = value->user_id;
+    current_mfa_expire = value->expire;
+  }
+  if (p_cookie) *p_cookie = value;
+  return result;
+}
+
+static int
+new_cookie_with_totp(int user_id, const ej_ip_t *ip, int ssl, ej_cookie_t cookie,
+                     ej_cookie_t client_key, time_t expire, int contest_id, int locale_id,
+                     int priv_level, int role, int recovery, int team_login, int is_ws, int is_job,
+                     const struct userlist_cookie **p_cookie)
+{
+  const struct userlist_cookie *value = NULL;
+  if (!recovery && current_mfa_user_id == user_id && current_mfa_expire > 0
+      && (!expire || expire > current_mfa_expire)) expire = current_mfa_expire;
+  int result = dflt_iface->new_cookie_2(uldb_default->data, user_id, ip, ssl, cookie, client_key,
+                                       expire, contest_id, locale_id, priv_level, role,
+                                       recovery, team_login, is_ws, is_job, &value);
+  if (p_cookie) *p_cookie = NULL;
+  if (result < 0 || !value) return -1;
+  if (!recovery && current_mfa_user_id == user_id) {
+    if (!totp_backend_available() || dflt_iface->set_cookie_mfa(uldb_default->data, value, 1) < 0) {
+      dflt_iface->remove_cookie(uldb_default->data, value);
+      return -1;
+    }
+  }
+  if (p_cookie) *p_cookie = value;
+  return result;
+}
+
+static int totp_before_cookie(struct client_state *, int, const ej_ip_t *, int,
+                              ej_cookie_t, ej_cookie_t, time_t, int, int, int, int,
+                              int, int, int, int, int);
 
 static void
 update_all_user_contests(int user_id)
@@ -894,6 +1008,32 @@ send_reply(struct client_state *p,short answer)
 
   msg_length = sizeof(short);
   enqueue_reply_to_client(p,msg_length,&answer);
+}
+
+static int
+totp_before_cookie(struct client_state *p, int user_id, const ej_ip_t *ip, int ssl,
+                    ej_cookie_t cookie, ej_cookie_t client_key, time_t expire,
+                    int contest_id, int locale_id, int priv_level, int role,
+                    int recovery, int team_login, int is_ws, int is_job, int auth_contest_id)
+{
+  if (recovery) return 0;
+  int needed = totp_needed(user_id, priv_level);
+  int active = totp_primary_request && totp_primary_request->client == p;
+  int enroll = active && totp_primary_request->enroll;
+  if (!needed && !enroll) return 0;
+  if (needed > 0 && current_mfa_user_id == user_id && !enroll) return 0;
+  if (needed >= 0 && active) {
+    struct totp_cookie_context context = {
+      .user_id = user_id, .ip = *ip, .ssl = ssl, .cookie = cookie, .client_key = client_key,
+      .expire = expire, .contest_id = contest_id, .auth_contest_id = auth_contest_id,
+      .locale_id = locale_id, .priv_level = priv_level, .role = role,
+      .team_login = team_login, .is_ws = is_ws, .is_job = is_job,
+      .command = totp_primary_request->command,
+    };
+    return totp_start_primary(p, &context);
+  }
+  send_reply(p, needed > 0 ? -ULS_ERR_TOTP_REQUIRED : -ULS_ERR_TOTP_UNAVAILABLE);
+  return 1;
 }
 
 //static void bad_packet(struct client_state *p, char const *format, ...) __attribute__((format(printf,2,3)));
@@ -1231,30 +1371,30 @@ check_pk_set_password(
     return -1;
   }
 
+  exp_len = sizeof(*data) + data->old_len + data->new_len + data->admin_len;
+  if (pkt_len != exp_len) {
+    CONN_BAD("pkt_len mismatch: %d instead of %d", pkt_len, exp_len);
+    return -1;
+  }
+
   old_pwd = data->data;
-  old_len = strlen(old_pwd);
+  old_len = strnlen(old_pwd, data->old_len + 1);
   if (old_len != data->old_len) {
     CONN_BAD("old_len mismatch: %d instead of %d", data->old_len, old_len);
     return -1;
   }
 
   new_pwd = old_pwd + old_len + 1;
-  new_len = strlen(new_pwd);
+  new_len = strnlen(new_pwd, data->new_len + 1);
   if (new_len != data->new_len) {
     CONN_BAD("new_len mismatch: %d instead of %d", data->new_len, new_len);
     return -1;
   }
 
   admin_pwd = new_pwd + new_len + 1;
-  admin_len = strlen(admin_pwd);
+  admin_len = strnlen(admin_pwd, data->admin_len + 1);
   if (admin_len != data->admin_len) {
     CONN_BAD("admin_len mismatch: %d instead of %d", data->admin_len, admin_len);
-    return -1;
-  }
-
-  exp_len = sizeof(*data) + old_len + new_len + admin_len;
-  if (pkt_len != exp_len) {
-    CONN_BAD("pkt_len mismatch: %d instead of %d", pkt_len, exp_len);
     return -1;
   }
 
@@ -2577,7 +2717,7 @@ cmd_recover_password_2(
     return;
   }
 
-  if (default_get_cookie(data->cookie, 0, &cookie) < 0 || !cookie) {
+  if (dflt_iface->get_cookie(uldb_default->data, data->cookie, 0, &cookie) < 0 || !cookie) {
     err("%s -> no such cookie", logbuf);
     send_reply(p, -ULS_ERR_NO_PERMS);
     return;
@@ -2859,6 +2999,9 @@ cmd_login(
   answer = alloca(ans_len);
   memset(answer, 0, ans_len);
 
+  if (totp_before_cookie(p, u->id, &data->origin_ip, data->ssl, 0, data->client_key, 0,
+                         orig_contest_id, data->locale_id, PRIV_LEVEL_USER, 0, 0, 0, 0, 0, data->contest_id)) return;
+
   if (default_new_cookie_2(u->id, &data->origin_ip, data->ssl, 0,
                            data->client_key,
                            0, orig_contest_id, data->locale_id, PRIV_LEVEL_USER,
@@ -3007,6 +3150,9 @@ cmd_check_user(
   answer = alloca(ans_len);
   memset(answer, 0, ans_len);
 
+  if (totp_before_cookie(p, u->id, &data->origin_ip, data->ssl, 0, data->client_key, 0,
+                         orig_contest_id, data->locale_id, PRIV_LEVEL_USER, 0, 0, 0, 0, 0, data->contest_id)) return;
+
   if (default_new_cookie_2(u->id, &data->origin_ip, data->ssl, 0, data->client_key, 0,
                            orig_contest_id, data->locale_id, PRIV_LEVEL_USER, 0,
                            0, 0,
@@ -3126,6 +3272,9 @@ cmd_check_user_2(
   ans_len = sizeof(struct userlist_pk_login_ok) + strlen(name) + strlen(u->login);
   answer = alloca(ans_len);
   memset(answer, 0, ans_len);
+
+  if (totp_before_cookie(p, u->id, &data->origin_ip, data->ssl, 0, data->client_key, 0,
+                         0, data->locale_id, PRIV_LEVEL_USER, 0, 0, 0, 0, 0, data->contest_id)) return;
 
   if (default_new_cookie_2(u->id, &data->origin_ip, data->ssl, 0, data->client_key, 0,
                            0, data->locale_id, PRIV_LEVEL_USER, 0,
@@ -3300,6 +3449,9 @@ cmd_team_login(
   if (data->locale_id == -1) {
     data->locale_id = 0;
   }
+
+  if (totp_before_cookie(p, u->id, &data->origin_ip, data->ssl, 0, data->client_key, 0,
+                         orig_contest_id, data->locale_id, PRIV_LEVEL_USER, 0, 0, 1, 0, 0, data->contest_id)) return;
 
   if (default_new_cookie_2(u->id, &data->origin_ip, data->ssl, 0, data->client_key, 0,
                            orig_contest_id, data->locale_id,
@@ -3492,6 +3644,9 @@ cmd_team_check_user(
   if (data->locale_id == -1) {
     data->locale_id = 0;
   }
+
+  if (totp_before_cookie(p, u->id, &data->origin_ip, data->ssl, data->cookie, data->client_key, data->expire,
+                         orig_contest_id, data->locale_id, PRIV_LEVEL_USER, 0, 0, 1, data->is_ws, 0, data->contest_id)) return;
 
   if (default_new_cookie_2(u->id, &data->origin_ip, data->ssl,
                            data->cookie,
@@ -3729,6 +3884,9 @@ cmd_priv_login(
     data->locale_id = 0;
   }
 
+  if (totp_before_cookie(p, u->id, &data->origin_ip, data->ssl, 0, data->client_key, 0,
+                         orig_contest_id, data->locale_id, priv_level, data->role, 0, 0, 0, 0, data->contest_id)) return;
+
   if (default_new_cookie_2(u->id, &data->origin_ip, data->ssl, 0,
                            data->client_key, 0,
                            orig_contest_id, data->locale_id,
@@ -3925,6 +4083,9 @@ cmd_priv_check_user(
     data->locale_id = 0;
   }
 
+  if (totp_before_cookie(p, u->id, &data->origin_ip, data->ssl, 0, data->client_key, 0,
+                         orig_contest_id, data->locale_id, priv_level, data->role, 0, 0, 0, 0, data->contest_id)) return;
+
   if (default_new_cookie_2(u->id, &data->origin_ip, data->ssl, 0, data->client_key, 0,
                            orig_contest_id, data->locale_id,
                            priv_level, data->role, 0, 0,
@@ -4087,6 +4248,9 @@ cmd_priv_check_user_2(
   if (data->locale_id == -1) {
     data->locale_id = 0;
   }
+
+  if (totp_before_cookie(p, u->id, &data->origin_ip, data->ssl, 0, data->client_key, 0,
+                         0, data->locale_id, priv_level, data->role, 0, 0, 0, 0, data->contest_id)) return;
 
   if (default_new_cookie_2(u->id, &data->origin_ip, data->ssl, 0, data->client_key, 0,
                            0, data->locale_id,
@@ -4915,6 +5079,9 @@ cmd_priv_cookie_login(
   login_ptr = out->data;
   name_ptr = login_ptr + login_len + 1;
 
+  if (totp_before_cookie(p, u->id, &data->origin_ip, data->ssl, 0, data->client_key, 0,
+                         orig_contest_id, data->locale_id, priv_level, data->role, 0, 0, 0, 0, data->contest_id)) return;
+
   if (default_new_cookie_2(u->id, &data->origin_ip, data->ssl, 0, data->client_key,
                            0, orig_contest_id, data->locale_id,
                            priv_level, data->role, 0, 0,
@@ -5575,6 +5742,8 @@ cmd_set_passwd(
 
   snprintf(logbuf, sizeof(logbuf), "SET_PASSWD: %d", data->user_id);
 
+  if (totp_before_password(p, data->user_id, p->user_id, data->request_id)) return;
+
   if (p->user_id <= 0) {
     err("%s -> not authentificated", logbuf);
     send_reply(p, -ULS_ERR_NO_PERMS);
@@ -5632,6 +5801,7 @@ cmd_set_passwd(
   passwd_convert(&newint, newint.pwd_nows, NULL, USERLIST_PWD_SHA256);
   default_set_reg_passwd(u->id, USERLIST_PWD_SHA256, newint.encoded, cur_time);
   default_remove_user_cookies(u->id);
+  totp_password_changed(p, data->user_id);
   send_reply(p, ULS_OK);
   info("%s -> OK", logbuf);
 }
@@ -5658,6 +5828,8 @@ cmd_team_set_passwd(
 
   snprintf(logbuf, sizeof(logbuf),
            "SET_TEAM_PASSWD: %d, %d", data->user_id, data->contest_id);
+
+  if (totp_before_password(p, data->user_id, p->user_id, data->request_id)) return;
 
   if (p->user_id <= 0) {
     err("%s -> not authentificated", logbuf);
@@ -5733,6 +5905,7 @@ cmd_team_set_passwd(
                           &cloned_flag);
   if (cloned_flag) reply_code = ULS_CLONED;
   default_remove_user_cookies(u->id);
+  totp_password_changed(p, data->user_id);
   send_reply(p, reply_code);
   info("%s -> OK", logbuf);
 }
@@ -8961,6 +9134,7 @@ cmd_priv_set_passwd(
            data->request_id, data->user_id, data->contest_id);
 
   if (is_admin(p, logbuf) < 0) return;
+  if (totp_before_password(p, data->user_id, data->admin_user_id, data->request_id)) return;
 
   if (data->old_len <= 0) {
     err("%s -> old password is empty", logbuf);
@@ -9066,6 +9240,7 @@ cmd_priv_set_passwd(
   }
 
   default_remove_user_cookies(data->user_id);
+  totp_password_changed(p, data->user_id);
   send_reply(p, reply_code);
   info("%s -> OK, %d", logbuf, cloned_flag);
 }
@@ -9097,6 +9272,7 @@ cmd_priv_set_passwd_2(
            data->request_id, data->user_id, data->contest_id);
 
   if (is_admin(p, logbuf) < 0) return;
+  if (totp_before_password(p, data->user_id, data->admin_user_id, data->request_id)) return;
 
   if (data->admin_user_id > 0) {
     if (!*admin_pwd) {
@@ -9210,6 +9386,7 @@ cmd_priv_set_passwd_2(
   }
 
   default_remove_user_cookies(data->user_id);
+  totp_password_changed(p, data->user_id);
   send_reply(p, reply_code);
   info("%s -> OK, %d", logbuf, cloned_flag);
 }
@@ -11192,6 +11369,9 @@ cmd_create_cookie(
   if (is_admin(p, logbuf) < 0) return;
   if (is_db_capable(p, OPCAP_LIST_USERS, logbuf) < 0) return;
 
+  if (totp_before_cookie(p, data->user_id, &data->origin_ip, data->ssl, 0, data->client_key, 0,
+                         data->contest_id, 0, 0, 0, 0, data->team_login, 0, data->is_job, data->contest_id)) return;
+
   int r = default_new_cookie_2(
     data->user_id,
     &data->origin_ip,
@@ -11260,6 +11440,9 @@ cmd_priv_create_cookie(
 
   if (is_admin(p, logbuf) < 0) return;
   if (is_db_capable(p, OPCAP_LIST_USERS, logbuf) < 0) return;
+
+  if (totp_before_cookie(p, data->user_id, &data->origin_ip, data->ssl, 0, data->client_key, data->expire,
+                         data->contest_id, data->locale_id, data->priv_level, data->role, 0, data->team_login, 0, data->is_job, data->contest_id)) return;
 
   int r = default_new_cookie_2(
     data->user_id,
@@ -11341,27 +11524,37 @@ check_pk_api_key_data(
     return -1;
   }
 
-  // more checks
-  /*
-struct userlist_pk_api_key
-{
-  char token[32];
-  ej_time64_t create_time;
-  ej_time64_t expiry_time;
-  int user_id;
-  int contest_id;
-  int payload_offset;
-  int origin_offset;
-};
-
-struct userlist_pk_api_key_data
-{
-  short request_id;
-  int api_key_count;
-  int string_pool_size;
-  struct userlist_pk_api_key api_keys[0];
-};
-   */
+  size_t expected = sizeof(*data) + data->api_key_count * sizeof(data->api_keys[0])
+    + contest_info_size + data->string_pool_size;
+  if (expected != pkt_len) {
+    CONN_BAD("API key packet length mismatch");
+    return -1;
+  }
+  const char *pool = (const char *) data->api_keys
+    + data->api_key_count * sizeof(data->api_keys[0]) + contest_info_size;
+  if (pool[0]) { CONN_BAD("invalid API key string pool"); return -1; }
+  for (int i = 0; i < data->api_key_count; ++i) {
+    int offsets[] = { data->api_keys[i].payload_offset, data->api_keys[i].origin_offset };
+    for (int j = 0; j < sizeof(offsets) / sizeof(offsets[0]); ++j) {
+      int offset = offsets[j];
+      if (offset < 0 || offset >= data->string_pool_size
+          || (offset && !memchr(pool + offset, 0, data->string_pool_size - offset))) {
+        CONN_BAD("invalid API key string offset"); return -1;
+      }
+    }
+  }
+  if (data->contest_info_count) {
+    const struct userlist_pk_contest_info *ci = (const void *)
+      ((const char *) data->api_keys + data->api_key_count * sizeof(data->api_keys[0]));
+    int offsets[] = { ci->login_offset, ci->name_offset };
+    for (int i = 0; i < sizeof(offsets) / sizeof(offsets[0]); ++i) {
+      int offset = offsets[i];
+      if (offset < 0 || offset >= data->string_pool_size
+          || (offset && !memchr(pool + offset, 0, data->string_pool_size - offset))) {
+        CONN_BAD("invalid contest info string offset"); return -1;
+      }
+    }
+  }
 
   return 0;
 }
@@ -11499,6 +11692,12 @@ cmd_create_api_key(
 
   if (is_admin(p, logbuf) < 0) return;
   if (is_db_capable(p, OPCAP_CREATE_USER, logbuf) < 0) return;
+
+  int needed = totp_needed(in_apk->user_id, in_apk->role >= USER_ROLE_ADMIN ? PRIV_LEVEL_ADMIN : PRIV_LEVEL_USER);
+  if (needed < 0 || (needed && current_mfa_user_id != in_apk->user_id)) {
+    send_reply(p, needed < 0 ? -ULS_ERR_TOTP_UNAVAILABLE : -ULS_ERR_TOTP_REQUIRED);
+    return;
+  }
 
   int existing_api_key_count = dflt_iface->get_api_keys_count(uldb_default->data, in_apk->user_id);
   if (existing_api_key_count >= 10) {
@@ -11756,6 +11955,8 @@ cmd_delete_api_key(
   info("%s -> OK", logbuf);
 }
 
+#include "ej-users-totp.inc.c"
+
 static void (*cmd_table[])(struct client_state *, int, void *) =
 {
   [ULS_REGISTER_NEW] =          cmd_register_new,
@@ -11867,6 +12068,15 @@ static void (*cmd_table[])(struct client_state *, int, void *) =
   [ULS_PRIV_CREATE_COOKIE] =    cmd_priv_create_cookie,
   [ULS_COPY_ALL] =              cmd_copy_all,
   [ULS_PRIV_CHECK_USER_2] =     cmd_priv_check_user_2,
+  [ULS_TOTP_BEGIN] =           cmd_totp_begin,
+  [ULS_TOTP_FINISH] =          cmd_totp_finish,
+  [ULS_TOTP_STATUS] =          cmd_totp_status,
+  [ULS_TOTP_REQUIRE] =         cmd_totp_require,
+  [ULS_TOTP_RESET] =           cmd_totp_reset,
+  [ULS_TOTP_WATCH] =           cmd_totp_watch,
+  [ULS_TOTP_AUTHORIZED] =      cmd_totp_authorized,
+  [ULS_TOTP_ENROLL] =          cmd_totp_enroll,
+  [ULS_TOTP_SET_PASSWD] =      cmd_totp_set_passwd,
 
   [ULS_LAST_CMD] = 0
 };
@@ -11989,7 +12199,11 @@ process_packet(struct client_state *p, int pkt_len, unsigned char *data)
 {
   struct userlist_packet * packet;
 
-  if (pkt_len < sizeof(*data)) {
+  current_mfa_user_id = 0;
+  current_mfa_expire = 0;
+  current_password_user_id = 0;
+  current_password_command = 0;
+  if (pkt_len < sizeof(*packet)) {
     bad_packet(p, "length %d < minimum %d", pkt_len, sizeof(*packet));
     return;
   }
@@ -12004,6 +12218,10 @@ process_packet(struct client_state *p, int pkt_len, unsigned char *data)
     return;
   }
   (*(void (*)(struct client_state *, int, unsigned char *)) cmd_table[packet->id])(p, pkt_len, data);
+  current_mfa_user_id = 0;
+  current_mfa_expire = 0;
+  current_password_user_id = 0;
+  current_password_command = 0;
 }
 
 static void
@@ -12014,6 +12232,14 @@ check_observers(void)
   struct userlist_pk_notification out;
 
   for (p = first_client; p; p = p->next) {
+    if (p->auth_changed && !p->write_len && p->state == STATE_READ_DATA) {
+      memset(&out, 0, sizeof(out));
+      out.reply_id = ULS_NOTIFICATION;
+      out.contest_id = p->auth_changed > 0 ? -p->auth_changed : 0;
+      enqueue_reply_to_client(p, sizeof(out), &out);
+      p->auth_changed = 0;
+      continue;
+    }
     if (p->write_len > 0
         || p->state != STATE_READ_DATA
         || p->read_state != 0
@@ -12124,6 +12350,9 @@ do_work(void)
     }
 
     dflt_iface->maintenance(uldb_default->data, cur_time);
+#if CONF_ENABLE_TOTP - 0 == 1
+    totp_expire_pending();
+#endif
 
     if (interrupt_signaled) {
       graceful_exit();
@@ -12558,12 +12787,21 @@ convert_database(const unsigned char *from_name, const unsigned char *to_name)
     r = ((struct uldb_plugin_iface*)from_plugin->iface)->get_user_full(from_plugin->data, user_id, &u);
     ASSERT(r == 1);
 
+    const struct userlist_totp *totp = userlist_get_totp(u);
+    const struct uldb_plugin_iface *to_iface = (const struct uldb_plugin_iface *) to_plugin->iface;
+    if (totp && totp->revision
+        && (to_iface->b.b.size < offsetof(struct uldb_plugin_iface, put_totp) + sizeof(to_iface->put_totp)
+            || !to_iface->put_totp)) {
+      err("destination plugin cannot preserve TOTP state for user %d", user_id);
+      r = -1;
+      break;
+    }
     r = ((struct uldb_plugin_iface*)to_plugin->iface)->insert(to_plugin->data, u, &member_serial);
     if (r < 0) break;
   }
   ui->destroy(ui);
 
-  return 0;
+  return r < 0 ? 1 : 0;
 }
 
 static void

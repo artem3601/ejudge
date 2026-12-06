@@ -34,7 +34,7 @@
       watched_file_update(pw, pw_path, cs->current_time);
       if (!pw->text) continue;
 
-      fprintf(out_f, "%s", pw->text);
+      fprintf(out_f, "<div class=\"ej-problem-statement\">%s</div>", pw->text);
     }
 %>
 <div class="h2-long"><h2><s:_>Select another problem</s:_></h2></div>

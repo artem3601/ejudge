@@ -1,6 +1,7 @@
 /* -*- c -*- */
 
-/* Copyright (C) 2012-2025 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 2012-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify
@@ -817,6 +818,7 @@ merge_problem_section(
         { CNTSPROB_score_multiplier, META_PROBLEM_CONFIG_SECTION_score_multiplier, 0 },
         { CNTSPROB_prev_runs_to_show, META_PROBLEM_CONFIG_SECTION_prev_runs_to_show, 0 },
         { CNTSPROB_max_user_run_count, META_PROBLEM_CONFIG_SECTION_max_user_run_count, 0 },
+        { CNTSPROB_run_count, META_PROBLEM_CONFIG_SECTION_run_count, 1 },
         { CNTSPROB_interactor_time_limit, META_PROBLEM_CONFIG_SECTION_interactor_time_limit, 0 },
         { CNTSPROB_interactor_real_time_limit, META_PROBLEM_CONFIG_SECTION_interactor_real_time_limit, 0 },
         { CNTSPROB_max_open_file_count, META_PROBLEM_CONFIG_SECTION_max_open_file_count, 0 },
@@ -933,6 +935,8 @@ merge_problem_section(
         { CNTSPROB_check_cmd, META_PROBLEM_CONFIG_SECTION_check_cmd },
         { CNTSPROB_valuer_cmd, META_PROBLEM_CONFIG_SECTION_valuer_cmd },
         { CNTSPROB_interactor_cmd, META_PROBLEM_CONFIG_SECTION_interactor_cmd },
+        { CNTSPROB_interactor_runs, META_PROBLEM_CONFIG_SECTION_interactor_runs },
+        { CNTSPROB_checker_protocol, META_PROBLEM_CONFIG_SECTION_checker_protocol },
         { CNTSPROB_style_checker_cmd, META_PROBLEM_CONFIG_SECTION_style_checker_cmd },
         { CNTSPROB_test_checker_cmd, META_PROBLEM_CONFIG_SECTION_test_checker_cmd },
         { CNTSPROB_init_cmd, META_PROBLEM_CONFIG_SECTION_init_cmd },
@@ -1005,6 +1009,8 @@ merge_problem_section(
         { CNTSPROB_checker_env, META_PROBLEM_CONFIG_SECTION_checker_env },
         { CNTSPROB_valuer_env, META_PROBLEM_CONFIG_SECTION_valuer_env },
         { CNTSPROB_interactor_env, META_PROBLEM_CONFIG_SECTION_interactor_env },
+        { CNTSPROB_checker_args, META_PROBLEM_CONFIG_SECTION_checker_args },
+        { CNTSPROB_interactor_args, META_PROBLEM_CONFIG_SECTION_interactor_args },
         { CNTSPROB_style_checker_env, META_PROBLEM_CONFIG_SECTION_style_checker_env },
         { CNTSPROB_test_checker_env, META_PROBLEM_CONFIG_SECTION_test_checker_env },
         { CNTSPROB_init_env, META_PROBLEM_CONFIG_SECTION_init_env },

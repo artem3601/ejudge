@@ -1,5 +1,6 @@
 #! /bin/bash
 # Copyright (c) 2005-2026 Alexander Chernov <cher@ejudge.ru>
+# Modified by Artem Mirijanyan.
 
 LANG_CONFIG_DIR="@lang_config_dir@"
 THIS_LANGUAGE="g++"

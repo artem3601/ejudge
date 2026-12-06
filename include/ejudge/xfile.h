@@ -3,7 +3,8 @@
 #ifndef __REUSE_XFILE_H__
 #define __REUSE_XFILE_H__
 
-/* Copyright (C) 1998-2014 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 1998-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 /* Created: <1998-04-22 22:07:15 cher> */
 
 /*

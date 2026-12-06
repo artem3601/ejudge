@@ -1,5 +1,6 @@
 /* $Id$ */
-/* Copyright (C) 2004 Alexander Chernov */
+/* Copyright (C) 2004-2026 Alexander Chernov */
+/* Modified by Artem Mirijanyan. */
 
 /* This file is derived from `sys/ttydefaults.h' of the GNU C Library,
    version 2.3.2. The original copyright follows. */
@@ -40,7 +41,7 @@
  *      @(#)ttydefaults.h       8.4 (Berkeley) 1/21/94
  */
 
-/* Copyright (C) 2004 Alexander Chernov */
+/* Copyright (C) 2004-2026 Alexander Chernov */
 
 #ifndef __RCC_SYS_TTYDEFAULTS_H__
 #define __RCC_SYS_TTYDEFAULTS_H__

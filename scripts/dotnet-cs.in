@@ -1,5 +1,6 @@
 #! /bin/bash
 # Copyright (c) 2019-2026 Alexander Chernov <cher@ejudge.ru>
+# Modified by Artem Mirijanyan.
 
 # A script for compilation of C# programs using the dotnet compiler.
 # Usage: dotnet-cs in-file out-file

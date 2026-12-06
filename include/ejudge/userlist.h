@@ -3,7 +3,8 @@
 #ifndef __USERLIST_H__
 #define __USERLIST_H__
 
-/* Copyright (C) 2002-2022 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 2002-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify
@@ -155,6 +156,7 @@ enum
     USERLIST_T_USERGROUP,
     USERLIST_T_USERGROUPMEMBERS,
     USERLIST_T_USERGROUPMEMBER,
+    USERLIST_T_TOTP,
 
     USERLIST_LAST_TAG,
   };
@@ -211,6 +213,7 @@ enum
     USERLIST_A_TOTAL,
     USERLIST_A_IS_WS,
     USERLIST_A_IS_JOB,
+    USERLIST_A_MFA_LEVEL,
 
     USERLIST_LAST_ATTN,
   };
@@ -424,6 +427,7 @@ struct userlist_cookie
   int team_login;               /* used in case when team_passwd != reg_passwd*/
   int is_ws;                    /* for WebSocket use */
   int is_job;
+  int mfa_level;
 };
 
 struct userlist_contest
@@ -495,6 +499,24 @@ struct userlist_user_info
   time_t last_change_time;
   time_t last_access_time;
   time_t last_pwdchange_time;
+};
+
+struct userlist_totp
+{
+  long long revision;
+  int required;
+  int enabled;
+  unsigned int key_id;
+  long long last_step;
+  int failed_attempts;
+  long long locked_until;
+  unsigned char secret[48]; /* nonce, encrypted secret, authentication tag */
+};
+
+struct userlist_totp_node
+{
+  struct xml_tree b;
+  struct userlist_totp value;
 };
 
 struct userlist_user
@@ -679,9 +701,14 @@ enum
     USERLIST_SHOW_CNTS_PASSWD = 4,
     USERLIST_SHOW_PRIV_REG_PASSWD = 8,
     USERLIST_SHOW_PRIV_CNTS_PASSWD = 16,
+    USERLIST_SHOW_TOTP = 32,
   };
 
 struct userlist_list *userlist_new(void);
+int userlist_parse_totp(const unsigned char *text, struct userlist_totp *p);
+int userlist_unparse_totp(const struct userlist_totp *p, unsigned char *text, size_t size);
+const struct userlist_totp *userlist_get_totp(const struct userlist_user *p);
+int userlist_set_totp(struct userlist_user *p, const struct userlist_totp *value);
 struct userlist_list *userlist_parse(char const *path);
 struct userlist_list *userlist_parse_str(unsigned char const *str);
 struct userlist_user *userlist_parse_user_str(char const *str);

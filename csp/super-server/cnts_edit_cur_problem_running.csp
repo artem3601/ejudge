@@ -1,4 +1,6 @@
 <% // -*- html -*-
+    int inherited_checker_controls_passes = sup_prob && sup_prob->checker_protocol
+        && !strcmp(sup_prob->checker_protocol, "multipass");
 %>
 <div id="RunningDialogDiv" title="Running">
     <s:form id="RunningDialogForm">
@@ -21,15 +23,32 @@
         <%@expand MENU_TEXTFIELD_WITH_DEFAULT "start_cmd" "running" "Start proxy program" "250" %>
         <%@expand MENU_TEXTFIELD "start_env" "running" "Start environment" "250" %>
 
+        <%@expand MENU_TEXTFIELD_WITH_DEFAULT "run_count" "running" "Passes per test (1–64)" "250" %>
+        <%@expand MENU_TEXTFIELD_WITH_DEFAULT "interactor_runs" "running" "Interactor passes (e.g. 1 2)" "250" %>
+        <div id="edit-checker_protocol-div">
+            <div style="width: 250px; display: inline-block;"><label for="edit-checker_protocol">Checker protocol:</label></div>
+            <select id="edit-checker_protocol" name="checker_protocol" onchange="runningDialogOnChange()">
+                <option value="">Default</option>
+                <option value="ejudge">Ejudge</option>
+                <option value="polygon">Polygon</option>
+                <option value="testlib">Testlib</option>
+                <option value="multipass">Checker controls the passes</option>
+            </select>
+        </div>
+        <%@expand MENU_TEXTFIELD "checker_args" "running" "Checker arguments (quoted list)" "250" %>
+        <%@expand MENU_TEXTFIELD "interactor_args" "running" "Interactor arguments (quoted list)" "250" %>
+
     </s:form>
 </div>
 
 <script type="text/javascript">
 $(function() {
+    var size = runningDialogSize();
     runningDialog = $("#RunningDialogDiv").dialog({
         autoOpen: false,
-        height: 450,
-        width: 650,
+        height: size.height,
+        width: size.width,
+        position: size.position,
         modal: true,
         buttons: {
             "Save": function() {
@@ -41,6 +60,10 @@ $(function() {
                     data : postData,
                     success:function(data, textStatus, jqXHR) {
                         //data: return data from server
+                        if (data.retval < 0) {
+                            alert(data.messages || "Invalid running settings");
+                            return;
+                        }
                         document.location.reload(true);
                     },
                     error: function(jqXHR, textStatus, errorThrown) {
@@ -64,6 +87,21 @@ $(function() {
     $("#orig-start_env-div").toggle(<s:v type="jsbool" value="tmp_prob->start_cmd && tmp_prob->start_cmd[0] && prob_id > 0" />);
 });
 
+function runningDialogSize()
+{
+    var viewport = window.visualViewport;
+    var width = viewport ? viewport.width : document.documentElement.clientWidth;
+    var height = viewport ? viewport.height : window.innerHeight;
+    var dialogWidth = Math.max(200, Math.min(650, width - 24));
+    var dialogHeight = Math.max(100, Math.min(560, height - 24));
+    return {
+        width: dialogWidth,
+        height: dialogHeight,
+        position: { my: "left top", at: "left+" + Math.max(12, (width - dialogWidth) / 2)
+                    + " top+" + Math.max(12, (height - dialogHeight) / 2), of: window }
+    };
+}
+
 function popupRunningDialog(e, skipField)
 {
     $("#RunningDialogProbId").val(prob_id);
@@ -83,19 +121,33 @@ function popupRunningDialog(e, skipField)
     <%@expand COPY_YESNO3 "ignore_exit_code"  %>
     <%@expand COPY_TEXTFIELD_WITH_DEFAULT "start_cmd" "!prob->start_cmd" %>
     <%@expand COPY_TEXTFIELD "start_env"  %>
+    <%@expand COPY_TEXTFIELD_WITH_DEFAULT "run_count" "prob->run_count < 0" %>
+    <%@expand COPY_TEXTFIELD_WITH_DEFAULT "interactor_runs" "!prob->interactor_runs" %>
+    <%@expand COPY_TEXTFIELD "checker_protocol" %>
+    <%@expand COPY_TEXTFIELD "checker_args" %>
+    <%@expand COPY_TEXTFIELD "interactor_args" %>
 
     <%@expand CLEAR_TEXTFIELD_WITH_DEFAULT "input_file" %>
     <%@expand CLEAR_TEXTFIELD_WITH_DEFAULT "output_file" %>
     <%@expand CLEAR_TEXTFIELD_WITH_DEFAULT "start_cmd" %>
     <%@expand CLEAR_TEXTFIELD "start_env" %>
+    <%@expand CLEAR_TEXTFIELD_WITH_DEFAULT "run_count" %>
+    <%@expand CLEAR_TEXTFIELD_WITH_DEFAULT "interactor_runs" %>
+    <%@expand CLEAR_TEXTFIELD "checker_protocol" %>
+    <%@expand CLEAR_TEXTFIELD "checker_args" %>
+    <%@expand CLEAR_TEXTFIELD "interactor_args" %>
 
     if (e) e.stopPropagation();
     runningDialogOnChange();
+    runningDialog.dialog('option', runningDialogSize());
     $("#RunningDialogDiv").dialog('open');
 }
 
 function runningDialogOnChange(field)
 {
+    var protocol = $("#edit-checker_protocol").val();
+    var checker_controls_passes = protocol == "multipass" || (!protocol && <s:v type="jsbool" value="inherited_checker_controls_passes" />);
+    $("label[for=edit-run_count]").text(checker_controls_passes ? "Maximum passes per test (1–64):" : "Passes per test (1–64):");
     var disable_testing = toBool($("#edit-disable_testing").val(), <s:v type="jsbool" value="sup_prob && sup_prob->disable_testing > 0" />);
     $("#edit-disable_auto_testing-div").toggle(!disable_testing);
     $("#edit-enable_compilation-div").toggle(!disable_testing && toBool($("#edit-disable_auto_testing").val(), <s:v type="jsbool" value="sup_prob && sup_prob->disable_auto_testing > 0" />));
@@ -112,6 +164,8 @@ function runningDialogOnChange(field)
     <%@expand ONCHANGE_WITH_DEFAULT "input_file" %>
     <%@expand ONCHANGE_WITH_DEFAULT "output_file" %>
     <%@expand ONCHANGE_WITH_DEFAULT "start_cmd" %>
+    <%@expand ONCHANGE_WITH_DEFAULT "run_count" %>
+    <%@expand ONCHANGE_WITH_DEFAULT "interactor_runs" %>
 
     $("#edit-start_env-div").toggle($("#edit-start_cmd").val() != "" || <s:v type="jsbool" value="sup_prob && sup_prob->start_cmd && prob_id > 0" />);
 }

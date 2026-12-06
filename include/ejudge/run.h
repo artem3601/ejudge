@@ -3,6 +3,7 @@
 #define __RUN_H__
 
 /* Copyright (C) 2010-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify

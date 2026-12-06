@@ -1,6 +1,7 @@
 /* -*- mode: c -*- */
 
 /* Copyright (C) 2011-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify
@@ -45,6 +46,7 @@
 #include "ejudge/problem_config.h"
 #include "ejudge/mime_type.h"
 #include "ejudge/random.h"
+#include "ejudge/totp_html.h"
 #include "ejudge/cJSON.h"
 
 #include "ejudge/xalloc.h"
@@ -1381,6 +1383,23 @@ const struct ss_user_row_info ss_member_time_rows[] =
   { 0, 0 },
 };
 
+static int
+set_user_password(struct http_request_info *phr, int command, int user_id, int contest_id,
+                   const unsigned char *password, const unsigned char *admin_password)
+{
+  if (user_id == phr->user_id && (phr->config->totp_key_dir || phr->config->require_admin_totp)) {
+    const unsigned char *code = NULL;
+    if (!totp_check_origin(phr->ssl_flag, hr_getenv(phr, "REQUEST_METHOD"), hr_getenv(phr, "HTTP_HOST"),
+                           hr_getenv(phr, "HTTP_ORIGIN"), hr_getenv(phr, "HTTP_SEC_FETCH_SITE"))
+        || hr_cgi_param(phr, "totp_code", &code) < 0) return -ULS_ERR_NO_PERMS;
+    return userlist_clnt_set_passwd_authenticated(phr->userlist_clnt, command, user_id,
+      contest_id, phr->user_id, "", password, admin_password, &phr->ip, phr->ssl_flag,
+      phr->session_id, phr->client_key, code);
+  }
+  return userlist_clnt_set_passwd(phr->userlist_clnt, command, user_id, contest_id,
+                                  phr->user_id, "", password, admin_password);
+}
+
 int
 super_serve_op_USER_CHANGE_PASSWORD_ACTION(
         FILE *log_f,
@@ -1447,7 +1466,7 @@ super_serve_op_USER_CHANGE_PASSWORD_ACTION(
   r = ULS_PRIV_SET_REG_PASSWD_PLAIN;
   if (usesha1) r = ULS_PRIV_SET_REG_PASSWD_SHA1;
 
-  r = userlist_clnt_set_passwd(phr->userlist_clnt, r, other_user_id, 0, phr->user_id, "", reg_password1, admin_password);
+  r = set_user_password(phr, r, other_user_id, 0, reg_password1, admin_password);
   if (r < 0) FAIL(SSERV_ERR_DB_ERROR);
 
   if (next_op == SSERV_CMD_USER_DETAIL_PAGE) {
@@ -1553,7 +1572,7 @@ super_serve_op_USER_CHANGE_CNTS_PASSWORD_ACTION(
     r = ULS_PRIV_SET_CNTS_PASSWD_PLAIN;
     if (usesha1) r = ULS_PRIV_SET_CNTS_PASSWD_SHA1;
 
-    r = userlist_clnt_set_passwd(phr->userlist_clnt, r, other_user_id, contest_id, phr->user_id, "", cnts_password1, admin_password);
+    r = set_user_password(phr, r, other_user_id, contest_id, cnts_password1, admin_password);
   }
   if (r < 0) FAIL(SSERV_ERR_DB_ERROR);
 
@@ -4904,6 +4923,141 @@ fail:
   return -1;
 }
 
+static int
+ss_update_polygon_problem_settings(
+        FILE *log_f,
+        struct http_request_info *phr)
+{
+  struct update_state *us = phr->ss->update_state;
+  struct sid_state state = { 0 };
+  struct ss_download_status *statuses = NULL;
+  struct problem_config_section *old_cfg = NULL, *new_cfg = NULL;
+  unsigned char *header = NULL, *footer = NULL;
+  unsigned char config_file[PATH_MAX], tmp_file[PATH_MAX] = { 0 };
+  int retval = -SSERV_ERR_OPERATION_FAILED;
+  int exit_code = -1, count = 0, changed = 0;
+  FILE *f = NULL;
+  struct stat stb;
+  opcap_t caps = 0;
+  static const unsigned char empty[] = "";
+
+  if (!us || !us->update_mode) return 0;
+  if (!us->status_file || !(f = fopen(us->status_file, "r"))) return 0;
+  if (fscanf(f, "%d", &exit_code) != 1) exit_code = -1;
+  rewind(f);
+  int r = ss_read_download_status(log_f, us->status_file, f, &exit_code, &count, &statuses);
+  fclose(f); f = NULL;
+  if (r < 0) {
+    if (exit_code > 0) retval = 0;
+    goto cleanup;
+  }
+  int has_updates = 0;
+  for (int i = 0; i < count; ++i) {
+    if (statuses[i].status && !strcmp(statuses[i].status, "UPDATED")) has_updates = 1;
+  }
+  if (!has_updates) {
+    retval = 0;
+    goto cleanup;
+  }
+
+  if (super_serve_sid_state_get_cnts_editor(us->contest_id)) {
+    fprintf(log_f, "close the contest editor before completing the Polygon update\n");
+    goto cleanup;
+  }
+  if (contests_load(us->contest_id, &state.edited_cnts) < 0 || !state.edited_cnts) goto cleanup;
+  ss_get_contest_caps(phr, state.edited_cnts, &caps);
+  if (opcaps_check(caps, OPCAP_EDIT_CONTEST) < 0) {
+    retval = -SSERV_ERR_PERM_DENIED;
+    goto cleanup;
+  }
+  super_html_load_serve_cfg(state.edited_cnts, phr->config, &state);
+  if (!state.global || state.serve_parse_errors) goto cleanup;
+
+  for (int prob_id = 1; prob_id < state.prob_a; ++prob_id) {
+    struct section_problem_data *prob = state.probs[prob_id];
+    if (!prob || !prob->extid || strncmp(prob->extid, "polygon:", 8)
+        || !prob->internal_name || !*prob->internal_name) continue;
+    int updated = 0;
+    for (int i = 0; i < count; ++i) {
+      if (statuses[i].status && !strcmp(statuses[i].status, "UPDATED")
+          && statuses[i].polygon_name && !strcmp(statuses[i].polygon_name, prob->internal_name)) {
+        updated = 1;
+        break;
+      }
+    }
+    if (!updated) continue;
+    snprintf(config_file, sizeof(config_file), "%s/problem-%d.cfg", us->working_dir, prob_id);
+    if (!(old_cfg = problem_config_section_parse_cfg(config_file, NULL))) goto cleanup;
+    snprintf(config_file, sizeof(config_file), "%s/problems/%s/problem.cfg",
+             state.edited_cnts->root_dir, prob->internal_name);
+    if (!(new_cfg = problem_config_section_parse_cfg(config_file, NULL))) goto cleanup;
+    if (!old_cfg->internal_name || strcmp(old_cfg->internal_name, prob->internal_name)
+        || !new_cfg->internal_name || strcmp(new_cfg->internal_name, prob->internal_name)) goto cleanup;
+
+    /* Preserve local overrides, including changes made during the download. */
+    unsigned char **values[] = { &prob->test_score_list, &prob->open_tests, &prob->final_open_tests };
+    const unsigned char *old_values[] = { old_cfg->test_score_list, old_cfg->open_tests, old_cfg->final_open_tests };
+    const unsigned char *new_values[] = { new_cfg->test_score_list, new_cfg->open_tests, new_cfg->final_open_tests };
+    for (int i = 0; i < 3; ++i) {
+      const unsigned char *value = *values[i] ? *values[i] : empty;
+      const unsigned char *old_value = old_values[i] ? old_values[i] : empty;
+      const unsigned char *new_value = new_values[i] ? new_values[i] : empty;
+      if (!strcmp(value, old_value) && strcmp(value, new_value)) {
+        xfree(*values[i]);
+        *values[i] = *new_value ? xstrdup(new_value) : NULL;
+        ++changed;
+      }
+    }
+    problem_config_section_free(&old_cfg->g); old_cfg = NULL;
+    problem_config_section_free(&new_cfg->g); new_cfg = NULL;
+  }
+
+  if (changed) {
+    const struct contest_desc *cnts = state.edited_cnts;
+    unsigned char conf_dir[PATH_MAX];
+    if (!cnts->conf_dir || !*cnts->conf_dir) {
+      snprintf(conf_dir, sizeof(conf_dir), "%s/conf", cnts->root_dir);
+    } else if (!os_IsAbsolutePath(cnts->conf_dir)) {
+      snprintf(conf_dir, sizeof(conf_dir), "%s/%s", cnts->root_dir, cnts->conf_dir);
+    } else {
+      snprintf(conf_dir, sizeof(conf_dir), "%s", cnts->conf_dir);
+    }
+    snprintf(config_file, sizeof(config_file), "%s/serve.cfg", conf_dir);
+    if (stat(config_file, &stb) < 0
+        || super_html_get_serve_header_and_footer(config_file, &header, &footer) < 0) goto cleanup;
+    snprintf(tmp_file, sizeof(tmp_file), "%s/serve.cfg.XXXXXX", conf_dir);
+    int fd = mkstemp(tmp_file);
+    if (fd < 0) goto cleanup;
+    close(fd);
+    r = super_html_serve_unparse_and_save(config_file, tmp_file, &state, phr->config,
+                                         NULL, header, footer, "");
+    if (r < 0) goto cleanup;
+    if (r > 0) {
+      if (chown(tmp_file, -1, stb.st_gid) < 0 || chmod(tmp_file, stb.st_mode & 07777) < 0
+          || rename(tmp_file, config_file) < 0) goto cleanup;
+    }
+  }
+  retval = 0;
+
+cleanup:
+  if (retval < 0) fprintf(log_f, "failed to update Polygon problem settings; download files retained\n");
+  if (f) fclose(f);
+  if (tmp_file[0]) unlink(tmp_file);
+  if (old_cfg) problem_config_section_free(&old_cfg->g);
+  if (new_cfg) problem_config_section_free(&new_cfg->g);
+  for (int i = 0; i < count; ++i) {
+    xfree(statuses[i].key);
+    xfree(statuses[i].status);
+    xfree(statuses[i].polygon_id);
+    xfree(statuses[i].polygon_name);
+  }
+  xfree(statuses);
+  xfree(header);
+  xfree(footer);
+  super_serve_clear_edited_contest(&state);
+  return retval;
+}
+
 int
 super_serve_op_DOWNLOAD_CLEANUP_ACTION(
         FILE *log_f,
@@ -4928,6 +5082,7 @@ super_serve_op_DOWNLOAD_CLEANUP_ACTION(
       goto cleanup;
     }
   }
+  if ((retval = ss_update_polygon_problem_settings(log_f, phr)) < 0) goto cleanup;
   if (us->working_dir) {
     remove_directory_recursively(us->working_dir, 0);
   }
@@ -5522,6 +5677,14 @@ super_serve_op_UPDATE_FROM_POLYGON_ACTION(
     const struct section_problem_data *prob = ss->probs[prob_id];
     if (prob && prob->extid && !strncmp("polygon:", prob->extid, 8)) {
       pp->id[ind++] = xstrdup(prob->extid + 8);
+      unsigned char old_path[PATH_MAX], saved_path[PATH_MAX];
+      if (!prob->internal_name || !*prob->internal_name) FAIL(SSERV_ERR_INV_OPER);
+      snprintf(old_path, sizeof(old_path), "%s/problems/%s/problem.cfg", cnts->root_dir, prob->internal_name);
+      snprintf(saved_path, sizeof(saved_path), "%s/problem-%d.cfg", working_dir, prob_id);
+      if (generic_copy_file(0, NULL, old_path, NULL, 0, NULL, saved_path, NULL) < 0) {
+        fprintf(log_f, "failed to save previous Polygon settings for problem %d\n", prob_id);
+        FAIL(SSERV_ERR_OPERATION_FAILED);
+      }
     }
   }
 
@@ -5535,6 +5698,7 @@ super_serve_op_UPDATE_FROM_POLYGON_ACTION(
   us = update_state_create();
   us->start_time = cur_time;
   us->contest_id = cnts->id;
+  us->update_mode = 1;
   us->working_dir = xstrdup(working_dir);
   us->conf_file = xstrdup(conf_path);
   us->log_file = xstrdup(log_path);

@@ -3,6 +3,7 @@
 #define __PROBLEM_CONFIG_H__
 
 /* Copyright (C) 2012-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or
@@ -267,6 +268,12 @@ struct problem_config_section
   ejenvlist_t init_env;
   ejenvlist_t start_env;
   ejenvlist_t statement_env;
+
+  int run_count;
+  unsigned char *interactor_runs;
+  unsigned char *checker_protocol;
+  char **checker_args;
+  char **interactor_args;
 };
 
 void

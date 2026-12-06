@@ -1,5 +1,6 @@
 /* $Id$ */
-/* Copyright (C) 2004 Alexander Chernov */
+/* Copyright (C) 2004-2026 Alexander Chernov */
+/* Modified by Artem Mirijanyan. */
 
 #ifndef __RCC_SYS_CDEFS__
 #define __RCC_SYS_CDEFS__

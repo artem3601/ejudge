@@ -4,6 +4,7 @@
 #define __NEW_SERVER_H__
 
 /* Copyright (C) 2006-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify
@@ -352,6 +353,8 @@ ns_header(
         char const *format,
         ...)
   __attribute__((format(printf, 10, 11)));
+const unsigned char *
+ns_get_contest_logo_url(const struct contest_desc *cnts);
 void
 ns_separator(
         FILE *out,
@@ -511,6 +514,12 @@ new_server_cmd_handler(FILE *fout, struct http_request_info *phr);
 
 struct server_framework_state;
 int ns_open_ul_connection(struct server_framework_state *state);
+int ns_totp_password_login(FILE *, struct http_request_info *, int command,
+                           const unsigned char *login, const unsigned char *password, int *result);
+int ns_totp_finish_login(FILE *, struct http_request_info *, int priv_mode, int redirect);
+void ns_totp_enroll_page(FILE *, struct http_request_info *);
+int ns_totp_set_passwd(struct http_request_info *, int command,
+                        const unsigned char *old_password, const unsigned char *new_password);
 
 struct UserlistBinaryHeader;
 

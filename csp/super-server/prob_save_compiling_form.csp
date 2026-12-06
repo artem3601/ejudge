@@ -23,6 +23,15 @@
     unsigned char *source_footer = NULL;
     ejintbool_t source_footer_dflt = 0;
 
+    unsigned char *custom_compile_cmd = NULL;
+    ejintbool_t custom_compile_cmd_dflt = 0;
+
+    unsigned char *extra_src_dir = NULL;
+    ejintbool_t extra_src_dir_dflt = 0;
+
+    unsigned char *custom_lang_name = NULL;
+    ejintbool_t custom_lang_name_dflt = 0;
+
     int i;
     struct section_problem_data *prob = NULL;
 
@@ -39,6 +48,15 @@
 %><s:read var="source_header_dflt" default="0" /><%
 %><s:read var="source_footer" normalize="yes" /><%
 %><s:read var="source_footer_dflt" default="0" /><%
+
+%><s:read var="custom_compile_cmd" normalize="yes" /><%
+%><s:read var="custom_compile_cmd_dflt" default="0" /><%
+
+%><s:read var="extra_src_dir" normalize="yes" /><%
+%><s:read var="extra_src_dir_dflt" default="0" /><%
+
+%><s:read var="custom_lang_name" normalize="yes" /><%
+%><s:read var="custom_lang_name_dflt" default="0" /><%
 
     if (retval || !phr->ss) goto cleanup;
 
@@ -65,6 +83,21 @@
         xfree(source_footer); source_footer = NULL;
     }
 
+    if (custom_compile_cmd_dflt || (custom_compile_cmd && !*custom_compile_cmd)) {
+        xfree(custom_compile_cmd);
+        custom_compile_cmd = NULL;
+    }
+
+    if (extra_src_dir_dflt || (extra_src_dir && !*extra_src_dir)) {
+        xfree(extra_src_dir);
+        extra_src_dir = NULL;
+    }
+
+    if (custom_lang_name_dflt || (custom_lang_name && !*custom_lang_name)) {
+        xfree(custom_lang_name);
+        custom_lang_name = NULL;
+    }
+
     if (prob_id <= 0) {
         i = -prob_id;
         if (i >= phr->ss->aprob_u) FAIL(SSERV_ERR_INVALID_PARAMETER);
@@ -83,6 +116,9 @@
         MOVEENV(lang_compiler_env);
         MOVESTR(source_header);
         MOVESTR(source_footer);
+        MOVESTR(custom_lang_name);
+        MOVESTR(extra_src_dir);
+        MOVESTR(custom_compile_cmd);
     }
 
 cleanup:;
@@ -102,4 +138,7 @@ cleanup:;
     sarray_free(lang_compiler_env);
     xfree(source_header);
     xfree(source_footer);
+    xfree(custom_compile_cmd);
+    xfree(extra_src_dir);
+    xfree(custom_lang_name);
 %>

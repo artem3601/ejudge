@@ -1,6 +1,7 @@
 /* -*- c -*- */
 
 /* Copyright (C) 2012-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify
@@ -128,6 +129,8 @@ struct ProblemInfo
     signed char interactive_valuer;
 
     // extracted from problem.xml
+    int run_count;
+    unsigned char *interactor_runs;
     int time_limit_ms;
     int test_count;
     ssize_t memory_limit;
@@ -146,20 +149,21 @@ struct ProblemInfo
     unsigned char *solution_cmd;
     unsigned char *interactor_cmd;
     unsigned char *html_statement_path;
+    strarray_t html_statement_paths;
+    strarray_t html_statement_languages;
     unsigned char *open_tests;
     unsigned char *final_open_tests;
     unsigned char *test_score_list;
     unsigned char *standard_valuer;
 
     unsigned char *problem_url;
-    unsigned char *tex_path;
+    strarray_t xml_resource_path;
     unsigned char *xml_checker_path; // checker from XML
     unsigned char *xml_checker_name;
     unsigned char *xml_interactor_path;
     unsigned char *xml_validator_path;
     unsigned char *xml_main_solution_path;
     strarray_t xml_source_path;
-    unsigned char *testlib_h_path;
 
     int test_a, test_u;
     struct TestInfo *tests;
@@ -1412,20 +1416,22 @@ free_problem_infos(struct ProblemSet *probset)
         xfree(pi->test_checker_cmd);
         xfree(pi->solution_cmd);
         xfree(pi->interactor_cmd);
+        xfree(pi->interactor_runs);
         xfree(pi->html_statement_path);
+        xstrarrayfree(&pi->html_statement_paths);
+        xstrarrayfree(&pi->html_statement_languages);
         xfree(pi->open_tests);
         xfree(pi->final_open_tests);
         xfree(pi->test_score_list);
         xfree(pi->standard_valuer);
         xfree(pi->problem_url);
-        xfree(pi->tex_path);
+        xstrarrayfree(&pi->xml_resource_path);
         xfree(pi->xml_checker_path);
         xfree(pi->xml_checker_name);
         xfree(pi->xml_interactor_path);
         xfree(pi->xml_validator_path);
         xfree(pi->xml_main_solution_path);
         xstrarrayfree(&pi->xml_source_path);
-        xfree(pi->testlib_h_path);
 
         for (int i = 0; i < pi->test_u; ++i) {
             struct TestInfo *ti = &pi->tests[i];
@@ -2649,6 +2655,33 @@ save_valuer_cfg(
     return 0;
 }
 
+static void
+add_html_statement(struct ProblemInfo *pi, const unsigned char *path, const unsigned char *language)
+{
+    if (!path || !*path || !language || !*language) return;
+    const unsigned char *locale = language;
+    if (!strcasecmp(language, "russian")) locale = "ru_RU";
+    else if (!strcasecmp(language, "english")) locale = "en_US";
+    else if (!strcasecmp(language, "ukrainian")) locale = "uk_UA";
+    else if (!strcasecmp(language, "kazakh")) locale = "kk_KZ";
+    int i;
+    for (i = 0; i < pi->html_statement_languages.u; ++i)
+        if (!strcasecmp(pi->html_statement_languages.v[i], locale)) break;
+    if (i == pi->html_statement_languages.u) {
+        xexpand(&pi->html_statement_paths);
+        xexpand(&pi->html_statement_languages);
+        pi->html_statement_languages.v[pi->html_statement_languages.u++] = xstrdup(locale);
+        pi->html_statement_paths.v[pi->html_statement_paths.u++] = xstrdup(path);
+    } else {
+        xfree(pi->html_statement_paths.v[i]);
+        pi->html_statement_paths.v[i] = xstrdup(path);
+    }
+    if (!pi->html_statement_path || !strcasecmp(locale, "ru_RU")) {
+        xfree(pi->html_statement_path);
+        pi->html_statement_path = xstrdup(path);
+    }
+}
+
 static int
 new_parse_polygon_xml(
         FILE *log_f,
@@ -2702,6 +2735,11 @@ new_parse_polygon_xml(
     }
     if (ppx->judging) {
         struct ppxml_judging *ppj = ppx->judging;
+        if (ppj->run_count > 64) {
+            fprintf(log_f, "run-count exceeds the supported limit of 64\n");
+            goto done;
+        }
+        pi->run_count = ppj->run_count > 0 ? ppj->run_count : 1;
         if (ppj->input_file && ppj->input_file[0]) {
             pi->input_file = xstrdup(ppj->input_file);
         }
@@ -2824,8 +2862,8 @@ new_parse_polygon_xml(
     if (ppx->statements) {
         for (int i = 0; i < ppx->statements->n.u; ++i) {
             struct ppxml_statement *pps = ppx->statements->n.v[i];
-            if (pps->charset == PPXML_CHARSET_UTF_8 && pps->language == PPXML_LANG_RUSSIAN && pps->type == PPXML_TYPE_HTML) {
-                pi->html_statement_path = xstrdup(pps->path);
+            if (pps->charset == PPXML_CHARSET_UTF_8 && pps->type == PPXML_TYPE_HTML) {
+                add_html_statement(pi, pps->path, ppxml_unparse_language(pps->language));
             }
         }
     }
@@ -2837,11 +2875,8 @@ new_parse_polygon_xml(
                     if (!strcmp(ppf->path, "files/problem.tex")) {
                         // ignore it
                     } else {
-                        xfree(pi->tex_path);
-                        pi->tex_path = xstrdup(ppf->path);
-                    }
-                    if (!strcmp(ppf->path, "files/testlib.h")) {
-                        pi->testlib_h_path = xstrdup(ppf->path);
+                        xexpand(&pi->xml_resource_path);
+                        pi->xml_resource_path.v[pi->xml_resource_path.u++] = xstrdup(ppf->path);
                     }
                 }
             }
@@ -2860,6 +2895,23 @@ new_parse_polygon_xml(
         }
         if (ppa->interactor && ppa->interactor->source && ppa->interactor->source->path && ppa->interactor->source->path[0]) {
             pi->xml_interactor_path = xstrdup(ppa->interactor->source->path);
+            if (ppa->interactor->runs_specified) {
+                char *text = NULL;
+                size_t size = 0;
+                FILE *f = open_memstream(&text, &size);
+                unsigned long long mask = ppa->interactor->runs;
+                for (int pass = 1; pass <= 64; ++pass) if (mask & (1ULL << (pass - 1))) {
+                    if (pass > pi->run_count) {
+                        fclose(f);
+                        free(text);
+                        fprintf(log_f, "interactor run exceeds run-count\n");
+                        goto done;
+                    }
+                    fprintf(f, "%s%d", ftell(f) ? " " : "", pass);
+                }
+                fclose(f);
+                pi->interactor_runs = (unsigned char *) text;
+            }
         }
         if (ppa->validators) {
             struct ppxml_validators *ppvv = ppa->validators;
@@ -3197,10 +3249,9 @@ old_parse_polygon_xml(
                             cur_type = a->text;
                         }
                     }
-                    if (!strcasecmp(cur_type, "text/html")
-                        && !strcasecmp(cur_language, "russian")
+                    if (cur_type && cur_language && cur_charset && !strcasecmp(cur_type, "text/html")
                         && !strcasecmp(cur_charset, "utf-8")) {
-                        pi->html_statement_path = xstrdup(cur_path);
+                        add_html_statement(pi, cur_path, cur_language);
                     }
                 }
             }
@@ -3227,8 +3278,8 @@ old_parse_polygon_xml(
                                 if (!strcmp(path, "files/problem.tex")) {
                                     // ignore it
                                 } else {
-                                    xfree(pi->tex_path);
-                                    pi->tex_path = xstrdup(path);
+                                    xexpand(&pi->xml_resource_path);
+                                    pi->xml_resource_path.v[pi->xml_resource_path.u++] = xstrdup(path);
                                 }
                             }
                         }
@@ -3444,6 +3495,83 @@ fix_mathjax_link(
     static const unsigned char from_pattern[] = "https://polygon.codeforces.com/lib/MathJax/MathJax.js";
     static const unsigned char to_pattern[] = "/lib/MathJax/MathJax.js";
     replace(p_data, p_size, from_pattern, sizeof(from_pattern)-1, to_pattern, sizeof(to_pattern)-1);
+}
+
+static int
+import_html_statements(
+        FILE *log_f,
+        const struct polygon_packet *pkt,
+        const struct ZipInterface *zif,
+        struct ZipData *zid,
+        const unsigned char *zip_path,
+        const unsigned char *problem_path,
+        const struct ProblemInfo *pi)
+{
+    int primary = 0;
+    for (int i = 0; i < pi->html_statement_languages.u; ++i)
+        if (!strcmp(pi->html_statement_languages.v[i], "ru_RU")) primary = i;
+    const unsigned char *primary_path = pi->html_statement_paths.v[primary];
+    const unsigned char *primary_slash = strrchr(primary_path, '/');
+    if (!primary_slash) return -1;
+    size_t primary_size = primary_slash - primary_path + 1;
+    unsigned char *xml = NULL;
+    size_t xml_size = 0;
+    FILE *out = open_memstream((char **) &xml, &xml_size);
+    if (!out) return -1;
+    fprintf(out, "<?xml version=\"1.0\" encoding=\"utf-8\" ?>\n<problem>");
+    int result = -1;
+    for (int order = 0; order < pi->html_statement_paths.u; ++order) {
+        int i = order == 0 ? primary : order <= primary ? order - 1 : order;
+        const unsigned char *path = pi->html_statement_paths.v[i];
+        const unsigned char *slash = strrchr(path, '/');
+        if (!slash || strstr(path, "..")) goto cleanup;
+        size_t directory_size = slash - path + 1;
+        int shared = directory_size == primary_size && !strncmp(path, primary_path, primary_size);
+        unsigned char directory[PATH_MAX], destination[PATH_MAX], prefix[64] = "";
+        if (!shared) snprintf(prefix, sizeof(prefix), "statement_%d/", i);
+        if (snprintf(directory, sizeof(directory), "%.*s", (int) directory_size, path) >= sizeof(directory)
+            || snprintf(destination, sizeof(destination), "%s/attachments/%s", problem_path, prefix) >= sizeof(destination)) goto cleanup;
+        if (os_MakeDirPath2(destination, pkt->dir_mode, pkt->dir_group) < 0) goto cleanup;
+        if (order == 0 || !shared) {
+            unsigned char **files = NULL;
+            size_t count = 0;
+            if (zif->list_files(zid, directory, &files, &count) <= 0) goto cleanup;
+            int failed = 0;
+            for (size_t j = 0; j < count; ++j) {
+                const unsigned char *relative = files[j] + directory_size;
+                size_t length = strlen(relative);
+                if (!length || relative[length - 1] == '/') continue;
+                unsigned char target[PATH_MAX], parent[PATH_MAX];
+                if (*relative == '/' || strstr(relative, "..")
+                    || snprintf(target, sizeof(target), "%s%s", destination, relative) >= sizeof(target)) { failed = 1; break; }
+                snprintf(parent, sizeof(parent), "%s", target);
+                unsigned char *sep = strrchr(parent, '/');
+                *sep = 0;
+                if (os_MakeDirPath2(parent, pkt->dir_mode, pkt->dir_group) < 0
+                    || transform_from_zip(log_f, pkt, zif, zid, zip_path, files[j], target,
+                                          pkt->fix_mathjax_link > 0 ? fix_mathjax_link : NULL, NULL)) { failed = 1; break; }
+            }
+            for (size_t j = 0; j < count; ++j) xfree(files[j]);
+            xfree(files);
+            if (failed) goto cleanup;
+        }
+        unsigned char name[PATH_MAX];
+        if (snprintf(name, sizeof(name), "%s%s", prefix, slash + 1) >= sizeof(name)) goto cleanup;
+        unsigned char *language = html_armor_string_dup(pi->html_statement_languages.v[i]);
+        unsigned char *file = html_armor_string_dup(name);
+        fprintf(out, "<statement language=\"%s\"><description><div id=\"polygon_iframe\"><iframe src=\"${getfile}=%s\" title=\"statement\" style=\"border:none;\" width=\"80%%\" height=\"700px\" > </iframe></div></description></statement>", language, file);
+        xfree(language);
+        xfree(file);
+    }
+    fprintf(out, "</problem>\n");
+    fclose(out); out = NULL;
+    unsigned char target[PATH_MAX];
+    if (snprintf(target, sizeof(target), "%s/statement.xml", problem_path) >= sizeof(target)) goto cleanup;
+    result = save_file(log_f, target, xml, xml_size, pkt->file_mode, pkt->file_group, NULL) ? -1 : 0;
+cleanup:
+    if (out) fclose(out);
+    xfree(xml);
+    return result;
 }
 
 static void
@@ -3883,10 +4011,11 @@ process_polygon_zip(
         }
     }
 
-    if (pi->tex_path && pi->tex_path[0]) {
+    for (int i = 0; i < pi->xml_resource_path.u; ++i) {
+        const unsigned char *src_path = pi->xml_resource_path.v[i];
         unsigned char dst_path[PATH_MAX];
-        snprintf(dst_path, sizeof(dst_path), "%s/%s", problem_path, lastname_view(pi->tex_path));
-        if (copy_from_zip(log_f, pkt, zif, zid, zip_path, pi->tex_path, dst_path)) goto zip_error;
+        snprintf(dst_path, sizeof(dst_path), "%s/%s", problem_path, lastname_view(src_path));
+        if (copy_from_zip(log_f, pkt, zif, zid, zip_path, src_path, dst_path)) goto zip_error;
     }
 
     if (pi->xml_checker_name && pi->xml_checker_name[0]) {
@@ -3908,12 +4037,6 @@ process_polygon_zip(
         snprintf(dst_path, sizeof(dst_path), "%s/%s", problem_path, lastname_view(pi->xml_checker_path));
         if (copy_from_zip(log_f, pkt, zif, zid, zip_path, pi->xml_checker_path, dst_path)) goto zip_error;
         pi->check_cmd = basename_copy(pi->xml_checker_path);
-    }
-
-    if (pi->testlib_h_path && pi->testlib_h_path[0]) {
-        unsigned char dst_path[PATH_MAX];
-        snprintf(dst_path, sizeof(dst_path), "%s/%s", problem_path, lastname_view(pi->testlib_h_path));
-        if (copy_from_zip(log_f, pkt, zif, zid, zip_path, pi->testlib_h_path, dst_path)) goto zip_error;
     }
 
     if (pi->xml_interactor_path && pi->xml_interactor_path[0]) {
@@ -3944,54 +4067,7 @@ process_polygon_zip(
     }
 
     if (pi->html_statement_path && pkt->enable_iframe_statement > 0) {
-        unsigned char attachments_path[PATH_MAX];
-        snprintf(attachments_path, sizeof(attachments_path),
-                 "%s/attachments", problem_path);
-        if (os_MakeDirPath2(attachments_path, pkt->dir_mode, pkt->dir_group) < 0) {
-            fprintf(log_f, "failed to create directory '%s'\n", attachments_path);
-            goto zip_error;
-        }
-
-        transformer_func_t transform = NULL;
-        if (pkt->fix_mathjax_link > 0) {
-            transform = fix_mathjax_link;
-        }
-
-        const unsigned char *p = strrchr(pi->html_statement_path, '/');
-        if (p) {
-            unsigned char html_statement_dir[PATH_MAX];
-            snprintf(html_statement_dir, sizeof(html_statement_dir),
-                     "%.*s", (int) (p - pi->html_statement_path + 1),
-                     pi->html_statement_path);
-            const unsigned char *html_statement_name = p + 1;
-            unsigned char **statement_files = NULL;
-            size_t statement_file_count = 0;
-            if (zif->list_files(zid, html_statement_dir, &statement_files, &statement_file_count) > 0) {
-                for (size_t i = 0; i < statement_file_count; ++i) {
-                    unsigned char *name = strrchr(statement_files[i], '/');
-                    if (name && name[1]) {
-                        ++name;
-                        unsigned char dstpath[PATH_MAX];
-                        snprintf(dstpath, sizeof(dstpath), "%s/%s", attachments_path, name);
-                        transform_from_zip(log_f, pkt, zif, zid, zip_path, statement_files[i], dstpath, transform, NULL);
-                    }
-                }
-                for (size_t i = 0; i < statement_file_count; ++i) {
-                    free(statement_files[i]);
-                }
-                free(statement_files);
-
-                unsigned char statement_xml_path[PATH_MAX];
-                snprintf(statement_xml_path, sizeof(statement_xml_path),
-                 "%s/statement.xml", problem_path);
-                FILE *f = fopen(statement_xml_path, "w");
-                if (f) {
-                    fprintf(f, "<?xml version=\"1.0\" encoding=\"utf-8\" ?>\n"
-                            "<problem><statement language=\"ru_RU\"><description><div id=\"polygon_iframe\"><iframe src=\"${getfile}=%s\" title=\"statement\" style=\"border:none;\" width=\"80%%\" height=\"700px\" > </iframe></div></description></statement></problem>\n", html_statement_name);
-                    fclose(f);
-                }
-            }
-        }
+        if (import_html_statements(log_f, pkt, zif, zid, zip_path, problem_path, pi) < 0) goto zip_error;
     }
 
     if (pi->standard_checker) {
@@ -4031,6 +4107,8 @@ process_polygon_zip(
     unsigned char buf[1024];
 
     prob_cfg = problem_config_section_alloc();
+    if (pi->run_count > 1) prob_cfg->run_count = pi->run_count;
+    if (pi->interactor_runs) prob_cfg->interactor_runs = xstrdup(pi->interactor_runs);
     if (pi->ejudge_id > 0) {
         prob_cfg->id = pi->ejudge_id;
     }

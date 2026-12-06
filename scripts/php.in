@@ -1,5 +1,6 @@
 #! /bin/bash
-# Copyright (c) 2008-2024 Alexander Chernov <cher@ejudge.ru>
+# Copyright (c) 2008-2026 Alexander Chernov <cher@ejudge.ru>
+# Modified by Artem Mirijanyan.
 
 # This is a `compilation' script for the PHP language.
 # The idea is to append "#! ${PHPPATH} -nf" string

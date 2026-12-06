@@ -3,7 +3,8 @@
 #ifndef __SUPER_HTML_6_H__
 #define __SUPER_HTML_6_H__
 
-/* Copyright (C) 2011-2023 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 2011-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify

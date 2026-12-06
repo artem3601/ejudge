@@ -1,0 +1,178 @@
+--- a/report-viewer/report-viewer/src/App.vue
++++ b/report-viewer/report-viewer/src/App.vue
+@@ -57,19 +57,5 @@
+   return value
+ })
+ 
+-fetch('https://api.github.com/repos/jplag/JPlag/releases/latest')
+-  .then((response) => response.json())
+-  .then((data) => {
+-    const versionString = data.tag_name
+-    // remove the 'v' from the version string and split it into an array
+-    const versionArray = versionString.substring(1).split('.')
+-    newestVersion.value = new Version(
+-      parseInt(versionArray[0]),
+-      parseInt(versionArray[1]),
+-      parseInt(versionArray[2])
+-    )
+-  })
+-  .catch(() => {
+-    newestVersion.value = Version.ERROR_VERSION
+-  })
++// Ejudge: keep private report viewing offline; updates are managed by the operator.
+ </script>
+--- a/report-viewer/report-viewer/src/stores/fileLoading.ts
++++ b/report-viewer/report-viewer/src/stores/fileLoading.ts
+@@ -6,21 +6,23 @@
+ export async function loadReport(): Promise<void> {
+   let reportFile: Blob | null = null
+   let reportName: string = REPORT_FILE_NAME
+-  if (await useLocalReportFileMode()) {
++  if (getQueryFileUrl() !== null) {
++    const queryURL = new URL(getQueryFileUrl()!)
++    if (queryURL.origin !== window.location.origin) {
++      throw new Error('Ejudge reports must come from this server.')
++    }
++    const response = await fetch(queryURL, {
++      credentials: 'same-origin', cache: 'no-store', redirect: 'error'
++    })
++    if (!response.ok) throw new Error('Report access denied or report unavailable.')
++    reportFile = await response.blob()
++    reportName = 'Antiplagiat'
++    await loadEjudgeMetadata(queryURL)
++  } else if (await useLocalReportFileMode()) {
+     reportFile = await getLocalFile(REPORT_FILE_NAME)
+   } else if (import.meta.env.MODE == 'demo' || import.meta.env.MODE == 'dev-demo') {
+     reportFile = await getLocalFile('example.jplag')
+     reportName = 'progpedia.jplag'
+-  } else if (getQueryFileUrl() !== null) {
+-    const queryURL = new URL(getQueryFileUrl()!)
+-    const response = await fetch(queryURL)
+-    reportFile = await response.blob()
+-
+-    const urlParts = queryURL.pathname.split('/')
+-    const lastUrlPart = urlParts[urlParts.length - 1]
+-    if (lastUrlPart?.endsWith('.jplag')) {
+-      reportName = lastUrlPart
+-    }
+   }
+   if (!reportFile) {
+     throw new Error(`No report file found. Please provide a valid report file.`)
+@@ -64,5 +65,5 @@
+  * Checks whether the loadReport function is able to load a report
+  */
+ export async function canLoadFile() {
+-  return (await useLocalReportFileMode()) || getQueryFileUrl() !== null
++  return getQueryFileUrl() !== null || (await useLocalReportFileMode())
+ }
+--- a/report-viewer/report-viewer/src/stores/fileLoading.ts
++++ b/report-viewer/report-viewer/src/stores/fileLoading.ts
+@@ -1,4 +1,5 @@
+ import { reportStore } from '@/stores/reportStore'
++import { loadEjudgeMetadata } from '@/stores/ejudgeMetadata'
+ import { ReportFileHandler } from '@jplag/parser'
+ 
+ export const REPORT_FILE_NAME = 'results.jplag'
+--- a/report-viewer/report-viewer/src/stores/reportStore.ts
++++ b/report-viewer/report-viewer/src/stores/reportStore.ts
+@@ -1,4 +1,5 @@
+ import { router } from '../router'
++import { ejudgeDisplayName, ejudgeDistribution, sameEjudgeAuthor } from './ejudgeMetadata'
+ import { minimalReportVersion, reportViewerVersion } from '../version/versions'
+ import {
+   CliOptions,
+@@ -75,8 +76,12 @@
+     runInformation.value = RunInformationFactory.getRunInformation(
+       getFile('runInformation.json').data
+     )
++    const visibleComparisons = JSON.parse(getFile('topComparisons.json').data).filter(
++      (pair: { firstSubmission: string; secondSubmission: string }) =>
++        !sameEjudgeAuthor(pair.firstSubmission, pair.secondSubmission)
++    )
+     topComparisons.value = TopComparisonFactory.getTopComparisons(
+-      getFile('topComparisons.json').data,
++      JSON.stringify(visibleComparisons),
+       cluster.value
+     )
+     const mappings = SubmissionMappingsFactory.getSubmissionMappings(
+@@ -116,6 +121,9 @@
+     return comparisonFile
+   }
+   function getComparison(firstSubmissionId: string, secondSubmissionId: string) {
++    if (sameEjudgeAuthor(firstSubmissionId, secondSubmissionId)) {
++      throw new Error('Comparisons between submissions of the same participant are excluded.')
++    }
+     const comparisonFileName = getComparisonFile(firstSubmissionId, secondSubmissionId)
+ 
+     const comparisonFile = getFile(`comparisons/${comparisonFileName}`)
+@@ -225,7 +233,7 @@
+     if (!idToDisplayNameMap.value) {
+       throw new Error('ID to display name map is not initialized')
+     }
+-    return idToDisplayNameMap.value.get(submissionId) ?? submissionId
++    return ejudgeDisplayName(idToDisplayNameMap.value.get(submissionId) ?? submissionId)
+   }
+   function isAnonymized(submissionId: string) {
+     return anonymizedSet.value.has(submissionId)
+--- a/report-viewer/report-viewer/src/views/ComparisonView.vue
++++ b/report-viewer/report-viewer/src/views/ComparisonView.vue
+@@ -76,6 +76,10 @@
+             </div></template
+           ></TextInformation
+         >
++      </div>
++      <div class="mt-2 grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2">
++        <EjudgeSubmission :submission-id="comparison.firstSubmissionId" />
++        <EjudgeSubmission :submission-id="comparison.secondSubmissionId" />
+       </div>
+       <MatchList
+         :display-name1="reportStore().getDisplayName(comparison.firstSubmissionId)"
+@@ -145,6 +149,7 @@
+ import { reportStore } from '@/stores/reportStore'
+ import { Match, MetricJsonIdentifier } from '@jplag/model'
+ import { uiStore } from '@/stores/uiStore'
++import EjudgeSubmission from '@/components/EjudgeSubmission.vue'
+ 
+ const props = defineProps({
+   firstSubmissionId: {
+--- a/report-viewer/report-viewer/src/stores/reportStore.ts
++++ b/report-viewer/report-viewer/src/stores/reportStore.ts
+@@ -70,7 +70,9 @@
+ 
+     // load all non submission or comparison specific information
+     cluster.value = ClusterFactory.getClusters(getFile('cluster.json').data)
+-    distribution.value = DistributionFactory.getDistributions(getFile('distribution.json').data)
++    distribution.value = DistributionFactory.getDistributions(
++      ejudgeDistribution(getFile('distribution.json').data, getFile('topComparisons.json').data)
++    )
+     cliOptions.value = OptionsFactory.getCliOptions(getFile('options.json').data)
+     runInformation.value = RunInformationFactory.getRunInformation(
+       getFile('runInformation.json').data
+--- a/report-viewer/report-viewer/src/viewWrapper/ComparisonViewWrapper.vue
++++ b/report-viewer/report-viewer/src/viewWrapper/ComparisonViewWrapper.vue
+@@ -1,11 +1,15 @@
+ <template>
+   <div class="flex flex-col gap-1 md:overflow-hidden print:w-full">
+     <ComparisonView
+-      v-if="reportStore().isReportLoaded()"
++      v-if="reportStore().isReportLoaded() && !sameEjudgeAuthor(firstSubmissionId, secondSubmissionId)"
+       :first-submission-id="firstSubmissionId"
+       :second-submission-id="secondSubmissionId"
+       class="flex-1 print:w-full print:flex-none"
+     />
++    <div v-else-if="reportStore().isReportLoaded()" class="p-4">
++      {{ ejudgeMetadata?.locale_id === 1 ? 'Сравнения посылок одного участника исключены.' : 'Comparisons between submissions of the same participant are excluded.' }}
++      <RouterLink to="/overview" class="block underline">{{ ejudgeMetadata?.locale_id === 1 ? 'К отчёту' : 'Back to report' }}</RouterLink>
++    </div>
+     <div v-else class="flex flex-1 flex-col items-center justify-center">
+       <LoadingCircle class="mx-auto" />
+     </div>
+@@ -16,6 +20,8 @@
+ 
+ <script setup lang="ts">
+ import ComparisonView from '@/views/ComparisonView.vue'
++import { RouterLink } from 'vue-router'
++import { ejudgeMetadata, sameEjudgeAuthor } from '@/stores/ejudgeMetadata'
+ import { reportStore } from '@/stores/reportStore'
+ import { loadReport } from '@/stores/fileLoading'
+ import { redirectOnError } from '@/router'

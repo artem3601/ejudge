@@ -1,6 +1,7 @@
 /* -*- mode: c -*- */
 
-/* Copyright (C) 2006-2024 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 2006-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify
@@ -404,7 +405,7 @@ cmd_operation(
     break;
   case NEW_SRV_ACTION_PRINT_RESUME:
     if (!global->enable_printing) break;
-    cs->printing_suspended = 1;
+    cs->printing_suspended = 0;
     serve_update_status_file(ejudge_config, cnts, cs, 1);
     break;
   case NEW_SRV_ACTION_SET_JUDGING_MODE:
@@ -839,7 +840,7 @@ cmd_submit_run(
   /* check variant */
   switch (phr->role) {
   case USER_ROLE_CONTESTANT:
-    if (prob->disable_user_submit > 0) {
+    if (prob->disable_user_submit > 0 || serve_user_submit_blocked(cs, phr->user_id, prob->id) != 0) {
       FAIL(NEW_SRV_ERR_PERMISSION_DENIED);
     }
     if (hr_cgi_param(phr, "variant", &s) != 0)
@@ -2294,6 +2295,9 @@ new_server_cmd_handler(FILE *fout, struct http_request_info *phr)
 
   extra->serve_state->current_time = time(0);
   ns_check_contest_events(extra, extra->serve_state, cnts);
+  if (phr->role == USER_ROLE_CONTESTANT
+      && serve_team_name_setup_required(extra->serve_state, cnts, phr->user_id) != 0)
+    return -NEW_SRV_ERR_REGISTRATION_INCOMPLETE;
   phr->allow_empty_output = 1;
 
   if (phr->action > 0 && phr->action < NEW_SRV_ACTION_LAST

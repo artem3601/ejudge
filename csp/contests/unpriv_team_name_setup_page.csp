@@ -1,0 +1,43 @@
+<%
+/* Copyright (C) 2026 Ejudge fork contributors. */
+/* Modified by Artem Mirijanyan. */
+/* Distributed under the GNU GPL, version 2 or any later version. */
+%><%@include "unpriv_includes.csp"
+%><%@set getter_name = "csp_get_unpriv_team_name_setup_page"
+%><%@set ac_prefix = "NEW_SRV_ACTION_"
+%><%@set err_prefix = "NEW_SRV_ERR_"
+%><%@page csp_view_unpriv_team_name_setup_page(PageInterface *pg, FILE *log_f, FILE *out_f, struct http_request_info *phr)
+%><%@include "unpriv_stdvars.csp"
+%><%
+  const unsigned char *title = NULL;
+  const unsigned char *team_name = NULL, *surname1 = NULL, *surname2 = NULL, *surname3 = NULL;
+  hr_cgi_param(phr, "team_name", &team_name);
+  hr_cgi_param(phr, "surname1", &surname1);
+  hr_cgi_param(phr, "surname2", &surname2);
+  hr_cgi_param(phr, "surname3", &surname3);
+  if (serve_team_name_setup_required(cs, cnts, phr->user_id) <= 0) FAIL(NEW_SRV_ERR_PERMISSION_DENIED);
+  l10n_setlocale(phr->locale_id);
+  title = _("Team registration");
+%><%@include "unpriv_header.csp"
+%>
+<%@include "unpriv_separator.csp"
+%>
+<% if (phr->action == NEW_SRV_ACTION_TEAM_NAME_SETUP_SAVE) { %>
+<p class="error"><s:_>Enter a team name and check the surnames.</s:_></p>
+<% } %>
+<s:form id="ej-team-name-form">
+<s:hidden name="action" ac="team-name-setup-save" />
+<p><label><s:_>Team name</s:_>: <s:textfield name="team_name" value="team_name" size="24" maxlength="64" /></label></p>
+<p><label><s:_>Surname 1</s:_>: <s:textfield name="surname1" value="surname1" size="24" maxlength="64" /></label></p>
+<p><label><s:_>Surname 2</s:_>: <s:textfield name="surname2" value="surname2" size="24" maxlength="64" /></label></p>
+<p><label><s:_>Surname 3</s:_>: <s:textfield name="surname3" value="surname3" size="24" maxlength="64" /></label></p>
+<p><s:_>Leave a surname empty if there is no participant.</s:_></p>
+<p><s:submit ac="team-name-setup-save" label="Continue" /></p>
+</s:form>
+<p><s:a ac="logout"><s:_>Logout</s:_></s:a></p>
+<%@include "unpriv_footer.csp"
+%><%
+cleanup:;
+  l10n_resetlocale();
+  html_armor_free(&ab);
+%>

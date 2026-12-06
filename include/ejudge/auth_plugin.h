@@ -3,7 +3,8 @@
 #ifndef __AUTH_PLUGIN_H__
 #define __AUTH_PLUGIN_H__
 
-/* Copyright (C) 2021 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 2021-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify

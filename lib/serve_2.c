@@ -1,6 +1,7 @@
 /* -*- mode: c -*- */
 
 /* Copyright (C) 2006-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify
@@ -2651,6 +2652,11 @@ serve_run_request(
   srpp->test_generator_env = sarray_copy(prob->test_generator_env);
   srpp->init_env = sarray_copy(prob->init_env);
   srpp->start_env = sarray_copy(prob->start_env);
+  srpp->checker_args = sarray_copy(prob->checker_args);
+  srpp->interactor_args = sarray_copy(prob->interactor_args);
+  if (prob->run_count > 1) srpp->run_count = prob->run_count;
+  if (prob->interactor_runs) srpp->interactor_runs = xstrdup(prob->interactor_runs);
+  if (prob->checker_protocol) srpp->checker_protocol = xstrdup(prob->checker_protocol);
   if (prob->check_cmd && prob->check_cmd[0]) {
     if (os_IsAbsolutePath(prob->check_cmd)) {
       srpp->check_cmd = xstrdup(prob->check_cmd);
@@ -7317,6 +7323,103 @@ serve_is_problem_started_2(
 /**
  * returns 0, if 'deadline' has not yet come, 1 otherwise
  */
+int
+serve_user_submit_blocked(const serve_state_t state, int user_id, int prob_id)
+{
+  unsigned char path[PATH_MAX];
+  struct stat stb;
+  if (user_id <= 0 || prob_id <= 0 || !state->global->var_dir) return -1;
+  if (snprintf(path, sizeof(path), "%s/submit-blocks/%d/%d/%d", state->global->var_dir,
+               state->contest_id, user_id, prob_id) >= sizeof(path)) return -1;
+  if (stat(path, &stb) >= 0) return 1;
+  return errno == ENOENT ? 0 : -1;
+}
+
+int
+serve_get_user_submit_blocks(const serve_state_t state, int user_id, unsigned char *blocks, int size)
+{
+  unsigned char path[PATH_MAX];
+  if (user_id <= 0 || size <= 0 || !state->global->var_dir) return -1;
+  memset(blocks, 0, size);
+  if (snprintf(path, sizeof(path), "%s/submit-blocks/%d/%d", state->global->var_dir,
+               state->contest_id, user_id) >= sizeof(path)) return -1;
+  DIR *d = opendir(path);
+  if (!d) return errno == ENOENT ? 0 : -1;
+  struct dirent *entry;
+  errno = 0;
+  while ((entry = readdir(d))) {
+    char *end = NULL;
+    long id = strtol(entry->d_name, &end, 10);
+    if (entry->d_name[0] && !*end && id > 0 && id < size) blocks[id] = 1;
+    errno = 0;
+  }
+  int result = errno ? -1 : 0;
+  closedir(d);
+  return result;
+}
+
+int
+serve_set_user_submit_block(const serve_state_t state, int user_id, int prob_id, int blocked)
+{
+  unsigned char path[PATH_MAX];
+  if (user_id <= 0 || prob_id <= 0 || (blocked != 0 && blocked != 1)
+      || !state->global->var_dir) return -1;
+  if (!blocked) {
+    if (snprintf(path, sizeof(path), "%s/submit-blocks/%d/%d/%d", state->global->var_dir,
+                 state->contest_id, user_id, prob_id) >= sizeof(path)) return -1;
+    if (unlink(path) >= 0 || errno == ENOENT) return 0;
+    return -1;
+  }
+  int length = snprintf(path, sizeof(path), "%s/submit-blocks", state->global->var_dir);
+  if (length < 0 || length >= sizeof(path)) return -1;
+  if (mkdir(path, 0700) < 0 && errno != EEXIST) return -1;
+  int count = snprintf(path + length, sizeof(path) - length, "/%d", state->contest_id);
+  if (count < 0 || count >= sizeof(path) - length) return -1;
+  length += count;
+  if (mkdir(path, 0700) < 0 && errno != EEXIST) return -1;
+  count = snprintf(path + length, sizeof(path) - length, "/%d", user_id);
+  if (count < 0 || count >= sizeof(path) - length) return -1;
+  length += count;
+  if (mkdir(path, 0700) < 0 && errno != EEXIST) return -1;
+  count = snprintf(path + length, sizeof(path) - length, "/%d", prob_id);
+  if (count < 0 || count >= sizeof(path) - length) return -1;
+  int fd = open(path, O_WRONLY | O_CREAT | O_EXCL, 0600);
+  if (fd < 0) return errno == EEXIST ? 0 : -1;
+  return close(fd);
+}
+
+int
+serve_team_name_setup_required(const serve_state_t state, const struct contest_desc *cnts, int user_id)
+{
+  if (!cnts->enable_team_name_setup || cnts->personal || cnts->disable_name || cnts->read_only_name) return 0;
+  unsigned char path[PATH_MAX];
+  struct stat stb;
+  if (user_id <= 0 || !state->global->var_dir) return -1;
+  if (snprintf(path, sizeof(path), "%s/team-name-setup/%d/%d", state->global->var_dir,
+               cnts->id, user_id) >= sizeof(path)) return -1;
+  if (stat(path, &stb) >= 0) return 0;
+  return errno == ENOENT ? 1 : -1;
+}
+
+int
+serve_complete_team_name_setup(const serve_state_t state, int user_id)
+{
+  unsigned char path[PATH_MAX];
+  if (user_id <= 0 || !state->global->var_dir) return -1;
+  int length = snprintf(path, sizeof(path), "%s/team-name-setup", state->global->var_dir);
+  if (length < 0 || length >= sizeof(path)) return -1;
+  if (mkdir(path, 0700) < 0 && errno != EEXIST) return -1;
+  int count = snprintf(path + length, sizeof(path) - length, "/%d", state->contest_id);
+  if (count < 0 || count >= sizeof(path) - length) return -1;
+  length += count;
+  if (mkdir(path, 0700) < 0 && errno != EEXIST) return -1;
+  count = snprintf(path + length, sizeof(path) - length, "/%d", user_id);
+  if (count < 0 || count >= sizeof(path) - length) return -1;
+  int fd = open(path, O_WRONLY | O_CREAT | O_EXCL, 0600);
+  if (fd < 0) return errno == EEXIST ? 0 : -1;
+  return close(fd);
+}
+
 int
 serve_is_problem_deadlined(
         const serve_state_t state,

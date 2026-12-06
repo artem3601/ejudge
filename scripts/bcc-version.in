@@ -1,6 +1,7 @@
 #! /bin/sh
 # $Id$
-# Copyright (c) 2008 Alexander Chernov <cher@ejudge.ru>
+# Copyright (c) 2008-2026 Alexander Chernov <cher@ejudge.ru>
+# Modified by Artem Mirijanyan.
 
 libexecdir="@libexecdir@"
 contests_home_dir="@contests_home_dir@"

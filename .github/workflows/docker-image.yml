@@ -8,6 +8,8 @@ jobs:
 
   build:
 
+    if: github.repository == 'blackav/ejudge'
+
     runs-on: ubuntu-latest
 
     steps:

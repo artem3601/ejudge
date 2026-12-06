@@ -397,6 +397,11 @@ static struct meta_info_item meta_info_super_run_in_problem_packet_data[] =
   [META_SUPER_RUN_IN_PROBLEM_PACKET_ignore_sigpipe] = { META_SUPER_RUN_IN_PROBLEM_PACKET_ignore_sigpipe, 'B', XSIZE(struct super_run_in_problem_packet, ignore_sigpipe), "ignore_sigpipe", XOFFSET(struct super_run_in_problem_packet, ignore_sigpipe) },
   [META_SUPER_RUN_IN_PROBLEM_PACKET_debug_flags] = { META_SUPER_RUN_IN_PROBLEM_PACKET_debug_flags, 'i', XSIZE(struct super_run_in_problem_packet, debug_flags), "debug_flags", XOFFSET(struct super_run_in_problem_packet, debug_flags) },
   [META_SUPER_RUN_IN_PROBLEM_PACKET_exchange_dir] = { META_SUPER_RUN_IN_PROBLEM_PACKET_exchange_dir, 's', XSIZE(struct super_run_in_problem_packet, exchange_dir), "exchange_dir", XOFFSET(struct super_run_in_problem_packet, exchange_dir) },
+  [META_SUPER_RUN_IN_PROBLEM_PACKET_run_count] = { META_SUPER_RUN_IN_PROBLEM_PACKET_run_count, 'i', XSIZE(struct super_run_in_problem_packet, run_count), "run_count", XOFFSET(struct super_run_in_problem_packet, run_count) },
+  [META_SUPER_RUN_IN_PROBLEM_PACKET_interactor_runs] = { META_SUPER_RUN_IN_PROBLEM_PACKET_interactor_runs, 's', XSIZE(struct super_run_in_problem_packet, interactor_runs), "interactor_runs", XOFFSET(struct super_run_in_problem_packet, interactor_runs) },
+  [META_SUPER_RUN_IN_PROBLEM_PACKET_checker_protocol] = { META_SUPER_RUN_IN_PROBLEM_PACKET_checker_protocol, 's', XSIZE(struct super_run_in_problem_packet, checker_protocol), "checker_protocol", XOFFSET(struct super_run_in_problem_packet, checker_protocol) },
+  [META_SUPER_RUN_IN_PROBLEM_PACKET_checker_args] = { META_SUPER_RUN_IN_PROBLEM_PACKET_checker_args, 'x', XSIZE(struct super_run_in_problem_packet, checker_args), "checker_args", XOFFSET(struct super_run_in_problem_packet, checker_args) },
+  [META_SUPER_RUN_IN_PROBLEM_PACKET_interactor_args] = { META_SUPER_RUN_IN_PROBLEM_PACKET_interactor_args, 'x', XSIZE(struct super_run_in_problem_packet, interactor_args), "interactor_args", XOFFSET(struct super_run_in_problem_packet, interactor_args) },
 };
 
 int meta_super_run_in_problem_packet_get_type(int tag)
@@ -612,6 +617,15 @@ void meta_super_run_in_problem_packet_copy(struct super_run_in_problem_packet *d
   if (src->exchange_dir) {
     dst->exchange_dir = strdup(src->exchange_dir);
   }
+  dst->run_count = src->run_count;
+  if (src->interactor_runs) {
+    dst->interactor_runs = strdup(src->interactor_runs);
+  }
+  if (src->checker_protocol) {
+    dst->checker_protocol = strdup(src->checker_protocol);
+  }
+  dst->checker_args = (typeof(dst->checker_args)) sarray_copy((char**) src->checker_args);
+  dst->interactor_args = (typeof(dst->interactor_args)) sarray_copy((char**) src->interactor_args);
   // hidden type_val
 }
 
@@ -662,6 +676,10 @@ void meta_super_run_in_problem_packet_free(struct super_run_in_problem_packet *p
   free(ptr->user_input_file);
   sarray_free((char**) ptr->checker_extra_files);
   free(ptr->exchange_dir);
+  free(ptr->interactor_runs);
+  free(ptr->checker_protocol);
+  sarray_free((char**) ptr->checker_args);
+  sarray_free((char**) ptr->interactor_args);
   // hidden type_val
 }
 

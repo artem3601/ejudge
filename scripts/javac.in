@@ -1,5 +1,6 @@
 #! /bin/bash
 # Copyright (c) 2004-2026 Alexander Chernov <cher@ejudge.ru>
+# Modified by Artem Mirijanyan.
 
 # Usage: javac in-file out-file
 

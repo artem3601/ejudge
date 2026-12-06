@@ -4,7 +4,8 @@
 #ifndef __RCC_SYS_SELECT_H__
 #define __RCC_SYS_SELECT_H__
 
-/* Copyright (C) 2003,2004 Alexander Chernov */
+/* Copyright (C) 2003,2004-2026 Alexander Chernov */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This library is free software; you can redistribute it and/or

@@ -1,5 +1,6 @@
 #! /bin/bash
 # Copyright (c) 2013-2026 Alexander Chernov <cher@ejudge.ru>
+# Modified by Artem Mirijanyan.
 
 # compiler script interface is as follows
 # <comp>-version [OPTION]

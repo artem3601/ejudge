@@ -1281,6 +1281,24 @@ function viewDialogOnChange(field)
                 <td onclick="np(event);"><s:help topic="Serve.cfg:problem:source_footer" /></td>
             </s:tr>
 
+            <s:tr attr="form_row_attrs[row ^= 1]" id="orig-custom_compile_cmd-div">
+                <td>Grader compile command:</td>
+                <td><s:textfield id="orig-custom_compile_cmd" readonly="readonly" name="param" value="prob->custom_compile_cmd" size="48" checkExpr="" /><% if (!prob->custom_compile_cmd) { %>(<i>Default: <s:v value="tmp_prob->custom_compile_cmd" checkExpr="" /></i>)<% } %></td>
+                <td><input type="button" onclick="popupCompilingDialog(event, 'custom_compile_cmd')" value="Clear" /></td>
+                <td>&nbsp;</td>
+            </s:tr>
+            <s:tr attr="form_row_attrs[row ^= 1]" id="orig-extra_src_dir-div">
+                <td>Grader source directory:</td>
+                <td><s:textfield id="orig-extra_src_dir" readonly="readonly" name="param" value="prob->extra_src_dir" size="48" checkExpr="" /><% if (!prob->extra_src_dir) { %>(<i>Default: <s:v value="tmp_prob->extra_src_dir" checkExpr="" /></i>)<% } %></td>
+                <td><input type="button" onclick="popupCompilingDialog(event, 'extra_src_dir')" value="Clear" /></td>
+                <td>&nbsp;</td>
+            </s:tr>
+            <s:tr attr="form_row_attrs[row ^= 1]" id="orig-custom_lang_name-div">
+                <td>Grader language name:</td>
+                <td><s:textfield id="orig-custom_lang_name" readonly="readonly" name="param" value="prob->custom_lang_name" size="48" checkExpr="" /><% if (!prob->custom_lang_name) { %>(<i>Default: <s:v value="tmp_prob->custom_lang_name" checkExpr="" /></i>)<% } %></td>
+                <td><input type="button" onclick="popupCompilingDialog(event, 'custom_lang_name')" value="Clear" /></td>
+                <td>&nbsp;</td>
+            </s:tr>
         </table>
     </div>
 
@@ -1357,6 +1375,42 @@ function viewDialogOnChange(field)
             </s:tr>
 
             <%@expand ORIG_ENV "start_env" "Running" "Start environment" %>
+            <s:tr attr="form_row_attrs[row ^= 1]" id="orig-run_count-div">
+                <td><% if (tmp_prob->checker_protocol && !strcmp(tmp_prob->checker_protocol, "multipass")) { %>Maximum passes per test (1–64):<% } else { %>Passes per test (1–64):<% } %></td>
+                <td><s:textfield id="orig-run_count" readonly="readonly" name="param" value="prob->run_count" size="48" checkExpr=">= 1" /><%
+    if (prob->run_count < 1) {
+%>(<i>Default: <s:v value="tmp_prob->run_count > 0 ? tmp_prob->run_count : 1" /></i>)<%
+    }
+%></td>
+                <td><input type="button" onclick="popupRunningDialog(event, 'run_count')" value="Clear" /></td>
+                <td>&nbsp;</td>
+            </s:tr>
+
+            <s:tr attr="form_row_attrs[row ^= 1]" id="orig-interactor_runs-div">
+                <td>Interactor passes (e.g. 1 2):</td>
+                <td><s:textfield id="orig-interactor_runs" readonly="readonly" name="param" value="prob->interactor_runs" size="48" checkExpr="" /><%
+    if (!prob->interactor_runs) {
+%>(<i>Default: <s:v value="tmp_prob->interactor_runs" checkExpr="" /></i>)<%
+    }
+%></td>
+                <td><input type="button" onclick="popupRunningDialog(event, 'interactor_runs')" value="Clear" /></td>
+                <td>&nbsp;</td>
+            </s:tr>
+
+            <s:tr attr="form_row_attrs[row ^= 1]" id="orig-checker_protocol-div">
+                <td>Checker protocol:</td>
+                <td><s:hidden id="orig-checker_protocol" name="param" value="prob->checker_protocol" checkExpr="" /><% if (prob->checker_protocol && !strcmp(prob->checker_protocol, "multipass")) { %>Checker controls the passes<% } else { %><s:v value="prob->checker_protocol" checkExpr="" /><% } %><%
+    if (!prob->checker_protocol) {
+%>(<i>Default: <% if (tmp_prob->checker_protocol && !strcmp(tmp_prob->checker_protocol, "multipass")) { %>Checker controls the passes<% } else { %><s:v value="tmp_prob->checker_protocol" checkExpr="" /><% } %></i>)<%
+    }
+%></td>
+                <td><input type="button" onclick="popupRunningDialog(event, 'checker_protocol')" value="Clear" /></td>
+                <td>&nbsp;</td>
+            </s:tr>
+
+            <%@expand ORIG_ENV "checker_args" "Running" "Checker arguments (quoted list)" %>
+            <%@expand ORIG_ENV "interactor_args" "Running" "Interactor arguments (quoted list)" %>
+
 
         </table>
     </div>

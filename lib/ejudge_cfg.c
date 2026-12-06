@@ -1,6 +1,7 @@
 /* -*- mode: c -*- */
 
 /* Copyright (C) 2002-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify
@@ -125,6 +126,18 @@ enum
     TG_RULES_FILE,
     TG_DEFAULT_COMPILE_QUEUE,
     TG_DEFAULT_RUN_QUEUE,
+    TG_TOTP_KEY_DIR,
+    TG_JPLAG_JAVA_PATH,
+    TG_JPLAG_JAR_PATH,
+    TG_JPLAG_VIEWER_DIR,
+    TG_JPLAG_MAX_MEMORY,
+    TG_JPLAG_CPU_COUNT,
+    TG_JPLAG_CPU_LIMIT,
+    TG_JPLAG_REAL_TIME_LIMIT,
+    TG_JPLAG_MAX_PROCESSES,
+    TG_JPLAG_PARALLELISM,
+    TG_JPLAG_MAX_INPUT_SIZE,
+    TG_JPLAG_MAX_REPORT_SIZE,
 
     TG__BARRIER,
     TG__DEFAULT,
@@ -158,6 +171,7 @@ enum
     AT_DISABLE_AUTOUPDATE_STANDINDGS,
     AT_ENABLE_TELEGRAM_REGISTRATION,
     AT_ENABLE,
+    AT_REQUIRE_ADMIN_TOTP,
 
     AT__BARRIER,
     AT__DEFAULT,
@@ -242,6 +256,18 @@ static char const * const elem_map[] =
   "rules_file",
   "default_compile_queue",
   "default_run_queue",
+  "totp_key_dir",
+  "jplag_java_path",
+  "jplag_jar_path",
+  "jplag_viewer_dir",
+  "jplag_max_memory",
+  "jplag_cpu_count",
+  "jplag_cpu_limit",
+  "jplag_real_time_limit",
+  "jplag_max_processes",
+  "jplag_parallelism",
+  "jplag_max_input_size",
+  "jplag_max_report_size",
   0,
   "_default",
 
@@ -276,6 +302,7 @@ static char const * const attr_map[] =
   "disable_autoupdate_standings",
   "enable_telegram_registration",
   "enable",
+  "require_admin_totp",
   0,
   "_default",
 
@@ -315,6 +342,10 @@ node_free(struct xml_tree *t)
       struct ejudge_cfg *p = (struct ejudge_cfg*) t;
       xfree(p->socket_path);
       xfree(p->db_path);
+      xfree(p->totp_key_dir);
+      xfree(p->jplag_java_path);
+      xfree(p->jplag_jar_path);
+      xfree(p->jplag_viewer_dir);
       xfree(p->contests_dir);
       xfree(p->email_program);
       xfree(p->register_url);
@@ -718,6 +749,10 @@ fail:;
 static const size_t cfg_final_offsets[TG_LAST_TAG] =
 {
   [TG_USERDB_FILE] = CONFIG_OFFSET(db_path),
+  [TG_TOTP_KEY_DIR] = CONFIG_OFFSET(totp_key_dir),
+  [TG_JPLAG_JAVA_PATH] = CONFIG_OFFSET(jplag_java_path),
+  [TG_JPLAG_JAR_PATH] = CONFIG_OFFSET(jplag_jar_path),
+  [TG_JPLAG_VIEWER_DIR] = CONFIG_OFFSET(jplag_viewer_dir),
   [TG_SOCKET_PATH] = CONFIG_OFFSET(socket_path),
   [TG_CONTESTS_DIR] = CONFIG_OFFSET(contests_dir),
   [TG_EMAIL_PROGRAM] = CONFIG_OFFSET(email_program),
@@ -763,6 +798,23 @@ static const size_t cfg_final_offsets[TG_LAST_TAG] =
   [TG_CAPS_FILE] = CONFIG_OFFSET(caps_file),
   [TG_DEFAULT_COMPILE_QUEUE] = CONFIG_OFFSET(default_compile_queue),
   [TG_DEFAULT_RUN_QUEUE] = CONFIG_OFFSET(default_run_queue),
+};
+
+static const struct
+{
+  size_t offset;
+  long long min_value;
+  long long max_value;
+} cfg_jplag_limits[TG_LAST_TAG] =
+{
+  [TG_JPLAG_MAX_MEMORY] = { CONFIG_OFFSET(jplag_max_memory), 134217728LL, 17179869184LL },
+  [TG_JPLAG_CPU_COUNT] = { CONFIG_OFFSET(jplag_cpu_count), 1LL, 64LL },
+  [TG_JPLAG_CPU_LIMIT] = { CONFIG_OFFSET(jplag_cpu_limit), 1LL, 86400LL },
+  [TG_JPLAG_REAL_TIME_LIMIT] = { CONFIG_OFFSET(jplag_real_time_limit), 1LL, 86400LL },
+  [TG_JPLAG_MAX_PROCESSES] = { CONFIG_OFFSET(jplag_max_processes), 16LL, 4096LL },
+  [TG_JPLAG_PARALLELISM] = { CONFIG_OFFSET(jplag_parallelism), 1LL, 16LL },
+  [TG_JPLAG_MAX_INPUT_SIZE] = { CONFIG_OFFSET(jplag_max_input_size), 1024LL, 1073741824LL },
+  [TG_JPLAG_MAX_REPORT_SIZE] = { CONFIG_OFFSET(jplag_max_report_size), 1024LL, 2147483648LL },
 };
 
 static struct ejudge_cfg *
@@ -817,6 +869,9 @@ ejudge_cfg_do_parse(char const *path, FILE *in_file, int no_system_lookup)
     case AT_FORCE_CONTAINER:
       if (xml_attr_bool(a, &cfg->force_container) < 0) goto failed;
       break;
+    case AT_REQUIRE_ADMIN_TOTP:
+      if (xml_attr_bool(a, &cfg->require_admin_totp) < 0) goto failed;
+      break;
     case AT_ENABLE_OAUTH:
       if (xml_attr_bool(a, &cfg->enable_oauth) < 0) goto failed;
       break;
@@ -836,6 +891,24 @@ ejudge_cfg_do_parse(char const *path, FILE *in_file, int no_system_lookup)
   }
 
   for (p = cfg->b.first_down; p; p = p->right) {
+    if (cfg_jplag_limits[p->tag].offset > 0) {
+      long long *value = XPDEREF(long long, cfg, cfg_jplag_limits[p->tag].offset);
+      if (*value) {
+        xml_err_elem_redefined(p);
+        goto failed;
+      }
+      errno = 0;
+      char *eptr = NULL;
+      long long k = p->text ? strtoll(p->text, &eptr, 10) : 0;
+      if (errno || !p->text || eptr == p->text || *eptr
+          || k < cfg_jplag_limits[p->tag].min_value
+          || k > cfg_jplag_limits[p->tag].max_value) {
+        xml_err_elem_invalid(p);
+        goto failed;
+      }
+      *value = k;
+      continue;
+    }
     if (cfg_final_offsets[p->tag] > 0) {
       p_str = XPDEREF(unsigned char *, cfg, cfg_final_offsets[p->tag]);
       if (xml_leaf_elem(p, p_str, 1, 0) < 0) goto failed;
@@ -929,6 +1002,13 @@ ejudge_cfg_do_parse(char const *path, FILE *in_file, int no_system_lookup)
       xml_err_elem_not_allowed(p);
       break;
     }
+  }
+
+  if ((cfg->jplag_java_path && cfg->jplag_java_path[0] != '/')
+      || (cfg->jplag_jar_path && cfg->jplag_jar_path[0] != '/')
+      || (cfg->jplag_viewer_dir && cfg->jplag_viewer_dir[0] != '/')) {
+    xml_err_elem_invalid(&cfg->b);
+    goto failed;
   }
 
 #if CONF_HAS_LIBINTL - 0 == 1

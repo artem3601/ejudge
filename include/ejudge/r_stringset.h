@@ -1,6 +1,7 @@
 /* $Id$ */
 
-/* Copyright (C) 1995-2014 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 1995-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This library is free software; you can redistribute it and/or

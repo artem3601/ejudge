@@ -3,6 +3,7 @@
 #define __PREPARE_H__
 
 /* Copyright (C) 2000-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify
@@ -1372,6 +1373,12 @@ struct section_problem_data
 
   struct md_content *md_files META_ATTRIB((meta_private));
   size_t md_size META_ATTRIB((meta_private));
+
+  int run_count;
+  unsigned char *interactor_runs;
+  unsigned char *checker_protocol;
+  char **checker_args;
+  char **interactor_args;
 };
 
 /* sizeof(struct section_language_data) == ?/472 */

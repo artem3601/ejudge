@@ -1,4 +1,5 @@
 /* Copyright (C) 1997-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This library is free software; you can redistribute it and/or

@@ -17,7 +17,7 @@
 
 <%
   if (phr->action != NEW_SRV_ACTION_MAIN_PAGE) {
-%><li><div class="contest_actions_item"><s:a class="menu" ac="main-page"><%
+%><li><div class="contest_actions_item" id="ej-nav-info"><s:a class="menu" ac="main-page"><%
   } else {
 %><li class="current"><div class="contest_actions_item"><%
  } if (cnts && cnts->exam_mode) {
@@ -33,7 +33,7 @@
   if (cnts && start_time > 0 && (cnts->exam_mode <= 0 || stop_time > 0)) {
 %><%
     if (phr->action != NEW_SRV_ACTION_VIEW_PROBLEM_SUMMARY) {
-%><li><div class="contest_actions_item"><s:a class="menu" ac="view-problem-summary"><%
+%><li><div class="contest_actions_item" id="ej-nav-summary"><s:a class="menu" ac="view-problem-summary"><%
     } else {
 %><li class="current"><div class="contest_actions_item"><%
     }
@@ -87,7 +87,7 @@
   if (enable_submissions) {
 %><%
     if (phr->action != NEW_SRV_ACTION_VIEW_SUBMISSIONS) {
-%><li><div class="contest_actions_item"><s:a class="menu" ac="view-submissions"><%
+%><li><div class="contest_actions_item" id="ej-nav-submissions"><s:a class="menu" ac="view-submissions"><%
     } else {
 %><li class="current"><div class="contest_actions_item"><%
     }
@@ -185,7 +185,7 @@
 
 <%
   if (cnts && phr->login) {
-%><li><div class="contest_actions_item"><s:a class="menu" ac="logout"><%
+%><li><div class="contest_actions_item" id="ej-logout"><s:a class="menu" ac="logout"><%
     if (cnts->exam_mode) {
 %><s:_>Finish session</s:_><%
     } else {
@@ -197,9 +197,7 @@
 </ul>
 </div>
 </div></div>
-<% if (cnts && cnts->logo_url && *cnts->logo_url) { %>
-<div id="l11"><img src="<s:v value="cnts->logo_url" />" alt="logo"/></div>
-<% } else { %>
-<div id="l11"><img src="<s:config name="style-prefix" />logo3.png" alt="logo"/></div>
+<% { const unsigned char *contest_logo_url = ns_get_contest_logo_url(cnts); %>
+<div id="l11"><img src="<s:v value="contest_logo_url" />" alt="logo"/></div>
 <% } %>
 <div id="l13">

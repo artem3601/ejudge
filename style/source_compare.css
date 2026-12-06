@@ -1,0 +1,24 @@
+/* Copyright (C) 2026 Ejudge fork contributors. */
+/* Modified by Artem Mirijanyan. */
+/* Distributed under the GNU GPL, version 2 or any later version. */
+
+#ej-source-compare input { width: 7em; max-width: 100%; }
+#ej-source-compare label { display: inline-block; margin: 0 0.5em 0.5em 0; }
+#ej-compare-dialog { box-sizing: border-box; width: min(96vw, 1250px); max-width: 96vw; max-height: 92vh; margin: auto; padding: 10px; border: 1px solid #879bb0; color: #10233f; background: white; overflow: auto; }
+#ej-compare-dialog::backdrop { background: rgba(0, 0, 0, 0.35); }
+#ej-compare-dialog > form { position: sticky; top: 0; z-index: 1; background: white; margin: 0 0 8px; }
+.ej-compare-result { max-width: 100%; overflow-x: auto; }
+.ej-compare-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.ej-compare-table th, .ej-compare-table td { width: 50%; border: 1px solid #bbc6d2; text-align: left; vertical-align: top; }
+.ej-compare-table th { background: #e8edf3; padding: 0.3em; }
+.ej-compare-table td { position: relative; padding: 0 0 0 3.5em; }
+.ej-compare-table code { display: block; white-space: pre; overflow-x: auto; min-height: 1.4em; line-height: 1.4; padding: 0 0.3em; font-size: 13px; }
+.ej-compare-number { position: absolute; left: 0; width: 3em; text-align: right; color: #647080; font: 12px/1.5 monospace; }
+.ej-compare-added td:last-child { background: #e4f4e3; }
+.ej-compare-deleted td:first-child { background: #ffe8e8; }
+.ej-compare-changed td { background: #fff3cc; }
+@media (max-width: 700px) {
+  .ej-compare-table td { padding-left: 2.5em; }
+  .ej-compare-number { width: 2em; }
+  .ej-compare-table code { font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+}

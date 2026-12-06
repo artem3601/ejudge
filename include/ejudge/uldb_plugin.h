@@ -3,7 +3,8 @@
 #ifndef __ULDB_PLUGIN_H__
 #define __ULDB_PLUGIN_H__
 
-/* Copyright (C) 2006-2022 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 2006-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify
@@ -34,6 +35,7 @@ struct userlist_contest;
 struct contest_desc;
 struct userlist_members;
 struct userlist_api_key;
+struct userlist_totp;
 
 /* version of the plugin interface structure */
 #define ULDB_PLUGIN_IFACE_VERSION 3
@@ -322,6 +324,11 @@ struct uldb_plugin_iface
         void *,
         int user_id,
         const char *token);
+  // optional TOTP extension; compare-and-store returns 1, conflict 0, error -1
+  int (*get_totp)(void *, int user_id, struct userlist_totp *);
+  int (*put_totp)(void *, int user_id, long long revision, const struct userlist_totp *);
+  int (*set_cookie_mfa)(void *, const struct userlist_cookie *, int level);
+  int (*put_totp_revoke)(void *, int user_id, long long revision, const struct userlist_totp *);
 };
 
 /* default plugin: compiled into userlist-server */

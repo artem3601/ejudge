@@ -250,6 +250,7 @@
 
       /* put problem statement */
       if (is_viewable) {
+        if (prob->type != PROB_TYPE_CUSTOM) fprintf(out_f, "<div class=\"ej-problem-statement\">");
         if (pmd && pmd->data) {
           putc_unlocked('\n', out_f);
           ns_unparse_md_statement(out_f, phr, prob, variant, pmd->data);
@@ -282,6 +283,7 @@
           }
         } else {
         }
+        if (prob->type != PROB_TYPE_CUSTOM) fprintf(out_f, "</div>");
       }
 %>
 <%
@@ -299,6 +301,41 @@
   lang_count = 0;
   int last_av_lang = 0;
   int last_eoln_type = 0;
+  if (prob->type == PROB_TYPE_STANDARD) {
+    if (!prob->custom_compile_cmd || !prob->custom_compile_cmd[0]) {
+      for (i = 1; i <= cs->max_lang; i++) {
+        const struct section_language_data *lang = cs->langs[i];
+        if (!lang || lang->disabled > 0
+            || (prob->enable_container <= 0 && lang->insecure > 0 && global->secure_run)) continue;
+        if (lang->enable_custom > 0) continue;
+        if ((lang_list = prob->enable_language)) {
+          for (j = 0; lang_list[j]; j++)
+            if (!strcmp(lang_list[j], lang->short_name))
+              break;
+          if (!lang_list[j]) continue;
+        } else if ((lang_list = prob->disable_language)) {
+          for (j = 0; lang_list[j]; j++)
+            if (!strcmp(lang_list[j], lang->short_name))
+              break;
+          if (lang_list[j]) continue;
+        }
+        lang_count++;
+        lang_id = i;
+        last_av_lang = i;
+        av_langs[i] = 1;
+      }
+    } else {
+      for (i = 1; i <= cs->max_lang; i++) {
+        const struct section_language_data *lang = cs->langs[i];
+        if (!lang) continue;
+        if (lang->enable_custom <= 0) continue;
+        lang_count++;
+        lang_id = i;
+        last_av_lang = i;
+        av_langs[i] = 1;
+      }
+    }
+  }
 %>
 <%
 %><p>&nbsp;</p><div id="ej-submit-tabs">
@@ -316,6 +353,9 @@
 
 %><div id="ej-main-submit-tab">
 <%
+      if (serve_user_submit_blocked(cs, phr->user_id, prob_id) > 0) {
+%><p><s:_>Submissions for this problem are blocked.</s:_></p><%
+      }
       // ----(3) submit form and runs list begins here
       if ((pinfo[prob_id].status & PROB_STATUS_SUBMITTABLE)) {
         // ----(1) submit form begins here
@@ -333,40 +373,6 @@
 %><s:hidden name="prob_id" value="prob_id" />
 <table class="b0">
 <%        if (!prob->type) {
-          if (!prob->custom_compile_cmd || !prob->custom_compile_cmd[0]) {
-            for (i = 1; i <= cs->max_lang; i++) {
-              const struct section_language_data *lang = cs->langs[i];
-              if (!lang || lang->disabled > 0
-                  || (prob->enable_container <= 0 && lang->insecure > 0 && global->secure_run)) continue;
-              if (lang->enable_custom > 0) continue;
-              if ((lang_list = prob->enable_language)) {
-                for (j = 0; lang_list[j]; j++)
-                  if (!strcmp(lang_list[j], lang->short_name))
-                    break;
-                if (!lang_list[j]) continue;
-              } else if ((lang_list = prob->disable_language)) {
-                for (j = 0; lang_list[j]; j++)
-                  if (!strcmp(lang_list[j], lang->short_name))
-                    break;
-                if (lang_list[j]) continue;
-              }
-              lang_count++;
-              lang_id = i;
-              last_av_lang = i;
-              av_langs[i] = 1;
-            }
-          } else {
-            for (i = 1; i <= cs->max_lang; i++) {
-              const struct section_language_data *lang = cs->langs[i];
-              if (!lang) continue;
-              if (lang->enable_custom <= 0) continue;
-              lang_count++;
-              lang_id = i;
-              last_av_lang = i;
-              av_langs[i] = 1;
-            }
-          }
-
           if (lang_count == 1) {
             lang_id = last_av_lang;
             if (prob && prob->enable_vcs <= 0) {
@@ -408,7 +414,7 @@
         case PROB_TYPE_TESTS:
           if (prob->enable_vcs <= 0) {
             if (prob->enable_text_form > 0) {
-%><tr><td colspan="2" class="b0"><textarea name="text_form" rows="20" cols="60"></textarea></td></tr>
+%><tr><td colspan="2" class="b0"><textarea name="text_form" rows="20" cols="60" data-ejudge-language="<s:v value="lang_count == 1 ? cs->langs[lang_id]->short_name : 0" checkExpr="" />" data-ejudge-draft="<s:v value="prob_id" />"></textarea></td></tr>
 <%
             }
 %><tr><td class="b0"><s:_>File</s:_></td><td class="b0"><input type="file" name="file"/></td></tr>
@@ -430,7 +436,7 @@
           xfree(last_source); last_source = 0;
           break;
         case PROB_TYPE_TEXT_ANSWER:
-%><tr><td colspan="2" class="b0"><textarea name="file" rows="20" cols="60"></textarea></td></tr>
+%><tr><td colspan="2" class="b0"><textarea name="file" rows="20" cols="60" data-ejudge-draft="<s:v value="prob_id" />"></textarea></td></tr>
 <%
           break;
         case PROB_TYPE_SELECT_ONE:
@@ -578,7 +584,7 @@
           if (prob->enable_text_form > 0) {
 %>
 <tr><td class="b0" colspan="2" align="center">(<s:_>Attach a file or copy text below</s:_>)</td></tr>
-<tr><td colspan="2" class="b0"><textarea name="text_form" rows="20" cols="60"></textarea></td></tr>
+<tr><td colspan="2" class="b0"><textarea name="text_form" rows="20" cols="60" data-ejudge-language="<s:v value="lang_count == 1 ? cs->langs[lang_id]->short_name : 0" checkExpr="" />" data-ejudge-draft="<s:v value="prob_id" />"></textarea></td></tr>
 <%
           }
 %><tr><td class="b0"><s:_>File</s:_></td><td class="b0"><input type="file" name="file"/></td></tr>
@@ -588,7 +594,7 @@
           if (prob->enable_text_form > 0) {
 %>
 <tr><td class="b0" colspan="2" align="center">(<s:_>Attach a file or copy text below</s:_>)</td></tr>
-<tr><td colspan="2" class="b0"><textarea name="text_form_input" rows="20" cols="60"></textarea></td></tr>
+<tr><td colspan="2" class="b0"><textarea name="text_form_input" rows="20" cols="60" data-ejudge-draft="<s:v value="prob_id" />"></textarea></td></tr>
 <%
           }
 %><tr><td class="b0"><s:_>File</s:_></td><td class="b0"><input type="file" name="file_input"/></td></tr>

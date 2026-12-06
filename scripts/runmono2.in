@@ -1,5 +1,6 @@
 #!/bin/bash
-# Copyright (c) 2021 Alexander Chernov <cher@ejudge.ru>
+# Copyright (c) 2021-2026 Alexander Chernov <cher@ejudge.ru>
+# Modified by Artem Mirijanyan.
 
 # A helper script to start C# programs using the mono runtime.
 # Usage: runmono2 file

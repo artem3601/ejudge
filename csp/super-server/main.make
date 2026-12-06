@@ -1,6 +1,7 @@
 # -*- Makefile -*-
 
-# Copyright (C) 2014-2025 Alexander Chernov <cher@ejudge.ru> */
+# Copyright (C) 2014-2026 Alexander Chernov <cher@ejudge.ru> */
+# Modified by Artem Mirijanyan.
 
 # This program is free software; you can redistribute it and/or
 # modify it under the terms of the GNU Lesser General Public
@@ -231,8 +232,8 @@ csp_user_sel_view_passwd_page.c : user_sel_view_passwd_page.csp includes.csp std
 csp_user_delete_member_page.c : user_delete_member_page.csp includes.csp stdvars.csp header.csp footer.csp users_top_menu.csp
 csp_user_delete_reg_page.c : user_delete_reg_page.csp includes.csp stdvars.csp header.csp footer.csp users_top_menu.csp
 csp_user_detail_page.c : user_detail_page.csp includes.csp stdvars.csp header.csp footer.csp users_top_menu.csp
-csp_user_password_page.c : user_password_page.csp includes.csp stdvars.csp header.csp footer.csp users_top_menu.csp
-csp_user_cnts_password_page.c : user_cnts_password_page.csp includes.csp stdvars.csp header.csp footer.csp users_top_menu.csp
+csp_user_password_page.c : user_password_page.csp includes.csp stdvars.csp header.csp footer.csp users_top_menu.csp password_totp.csp
+csp_user_cnts_password_page.c : user_cnts_password_page.csp includes.csp stdvars.csp header.csp footer.csp users_top_menu.csp password_totp.csp
 csp_user_sel_random_passwd_page.c : user_sel_random_passwd_page.csp includes.csp stdvars.csp header.csp footer.csp users_top_menu.csp
 
 csp_caps_edit_page.c : caps_edit_page.csp includes.csp stdvars.csp header.csp footer.csp

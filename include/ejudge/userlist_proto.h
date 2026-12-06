@@ -3,7 +3,8 @@
 #ifndef __USERLIST_PROTO_H__
 #define __USERLIST_PROTO_H__
 
-/* Copyright (C) 2002-2024 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 2002-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify
@@ -132,6 +133,15 @@ enum
     ULS_PRIV_CREATE_COOKIE,
     ULS_COPY_ALL,
     ULS_PRIV_CHECK_USER_2,
+    ULS_TOTP_BEGIN,
+    ULS_TOTP_FINISH,
+    ULS_TOTP_STATUS,
+    ULS_TOTP_REQUIRE,
+    ULS_TOTP_RESET,
+    ULS_TOTP_WATCH,
+    ULS_TOTP_AUTHORIZED,
+    ULS_TOTP_ENROLL,
+    ULS_TOTP_SET_PASSWD,
 
     ULS_LAST_CMD
   };
@@ -155,6 +165,8 @@ enum
     ULS_COUNT,
     ULS_BIN_DATA,
     ULS_API_KEY_DATA,
+    ULS_TOTP_CHALLENGE,
+    ULS_TOTP_STATUS_DATA,
   };
 
 /* various error codes */
@@ -198,6 +210,11 @@ enum
     ULS_ERR_GROUP_NAME_USED,
     ULS_ERR_BAD_GROUP_ID,
     ULS_ERR_TOO_MANY_API_KEYS,
+    ULS_ERR_TOTP_REQUIRED,
+    ULS_ERR_TOTP_UNAVAILABLE,
+    ULS_ERR_TOTP_INVALID,
+    ULS_ERR_TOTP_EXPIRED,
+    ULS_ERR_TOTP_RATE_LIMIT,
 
     ULS_ERR_LAST
   };
@@ -282,6 +299,89 @@ struct userlist_pk_cookie_login
   int team_login;               /* used in case when team_passwd != reg_passwd*/
   int is_ws;                    /* for WebSocket use */
   int is_job;
+};
+
+struct userlist_pk_totp_begin
+{
+  short request_id;
+  short enroll;
+  int packet_size;
+  ej_time64_t reserved;
+  unsigned char data[0];
+};
+
+struct userlist_pk_totp_challenge
+{
+  short reply_id;
+  int user_id;
+  int enroll;
+  ej_cookie_t client_key;
+  unsigned char challenge[32];
+  char secret[33];
+  char login[256];
+};
+
+struct userlist_pk_totp_finish
+{
+  short request_id;
+  ej_ip_t origin_ip;
+  int ssl;
+  ej_cookie_t client_key;
+  unsigned char challenge[32];
+  char code[7];
+};
+
+struct userlist_pk_totp_control
+{
+  short request_id;
+  int user_id;
+  int required;
+  int confirm_user_id;
+  ej_cookie_t cookie;
+  ej_cookie_t client_key;
+};
+
+struct userlist_pk_totp_enroll
+{
+  short request_id;
+  ej_ip_t origin_ip;
+  int ssl;
+  ej_cookie_t cookie;
+  ej_cookie_t client_key;
+  int password_length;
+  unsigned char data[1];
+};
+
+struct userlist_pk_totp_authorized
+{
+  short request_id;
+  int packet_size;
+  ej_ip_t origin_ip;
+  int ssl;
+  ej_cookie_t cookie;
+  ej_cookie_t client_key;
+  ej_time64_t reserved;
+  unsigned char data[0];
+};
+
+struct userlist_pk_totp_set_password
+{
+  short request_id;
+  int packet_size;
+  ej_ip_t origin_ip;
+  int ssl;
+  ej_cookie_t cookie;
+  ej_cookie_t client_key;
+  char code[7];
+  unsigned char data[0];
+};
+
+struct userlist_pk_totp_status
+{
+  short reply_id;
+  int user_id;
+  int required;
+  int enabled;
 };
 
 struct userlist_pk_do_logout

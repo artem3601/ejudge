@@ -1,11 +1,16 @@
 <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
 <html><head>
+<% if (phr->action == NEW_SRV_ACTION_VIEW_PROBLEM_SUBMIT
+       || phr->action == NEW_SRV_ACTION_TEAM_NAME_SETUP_PAGE
+       || phr->action == NEW_SRV_ACTION_TEAM_NAME_SETUP_SAVE) { %>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<% } %>
 <meta http-equiv="Content-type" content="text/html; charset=<s:config name="charset" />"/>
 <link rel="stylesheet" href="<s:config name="style-prefix" />jquery-ui.min.css">
 <link rel="stylesheet" type="text/css" media="screen" href='<s:config name="style-prefix" />jquery-ui.icon-font.css' />
 <script src="<s:config name="style-prefix" />jquery.min.js"></script>
 <script src="<s:config name="style-prefix" />jquery-ui.min.js"></script>
-<script type="text/javascript" src="<s:config name="style-prefix" />unpriv.js"></script>
+<script type="text/javascript" src="<s:config name="style-prefix" />unpriv.js?v=235e057f0578"></script>
 <script>
 MathJax = {
   chtml: {
@@ -25,6 +30,22 @@ MathJax = {
   var NEW_SRV_ACTION_VIEW_PROBLEM_SUMMARY=<s:ac ac="view-problem-summary" />;
   var self_url="<s:v value="phr->self_url" escape="false" />";
   var script_name="<s:v value="phr->script_name" escape="false" />";
+  var draftUserId=<s:v value="phr->user_id" />;
+  var draftContestId=<s:v value="phr->contest_id" />;
+  var saveDraftMessage="<s:_>Save drafts locally until logout</s:_>";
+  var persistentDraftMessage="<s:_>Keep drafts after closing the browser (personal devices only)</s:_>";
+  var testCodeMessage="<s:_>Use this code for a test run</s:_>";
+  var submitCodeMessage="<s:_>Use this code in the submission form</s:_>";
+  var replaceCodeMessage="<s:_>Replace the code or selected file in the other form?</s:_>";
+  var savedDraftMessage="<s:_>Draft saved locally</s:_>";
+  var disabledDraftMessage="<s:_>Local drafts are disabled and removed</s:_>";
+  var failedDraftMessage="<s:_>Cannot save drafts in this browser</s:_>";
+  var NEW_SRV_ACTION_VIEW_SUBMISSIONS=<s:ac ac="view-submissions" />;
+  var NEW_SRV_ACTION_VIEW_CLARS=<s:ac ac="view-clars" />;
+  var juryReplyNotification="<s:_>A new jury reply is available. Open messages to read it.</s:_>";
+  var announcementNotification="<s:_>A new announcement is available. Open messages to read it.</s:_>";
+  var unavailableNotificationMessage="<s:_>Browser notifications are unavailable. Use the existing status and messages pages.</s:_>";
+  var deniedNotificationMessage="<s:_>Notification permission was not granted.</s:_>";
 <%
 #if defined CONF_ENABLE_AJAX && CONF_ENABLE_AJAX
   if (cs && phr->user_id > 0 ) {
@@ -39,7 +60,18 @@ MathJax = {
   var waitingTooLong = "<s:_>REFRESH PAGE MANUALLY!</s:_>";
 </script>
 <link rel="stylesheet" href="<s:config name="style-prefix" />unpriv.css" type="text/css" />
-<link rel="stylesheet" href="<s:config name="style-prefix" />unpriv3.css" type="text/css" />
+<link rel="stylesheet" href="<s:config name="style-prefix" />unpriv3.css?v=2ff11077b1eb" type="text/css" />
+<% if (phr->action == NEW_SRV_ACTION_VIEW_PROBLEM_SUBMIT || phr->action == NEW_SRV_ACTION_VIEW_PROBLEM_STATEMENTS) { %>
+<link rel="stylesheet" href="<s:config name="style-prefix" />statement.css" type="text/css" />
+<script defer src="<s:config name="style-prefix" />statement.js" data-copy="<s:_>Copy</s:_>" data-copied="<s:_>Copied</s:_>" data-failed="<s:_>Copy failed</s:_>"></script>
+<% } %>
+<% if (phr->action == NEW_SRV_ACTION_VIEW_PROBLEM_SUBMIT) { %>
+<link rel="stylesheet" href="<s:config name="style-prefix" />prism.css" type="text/css" />
+<link rel="stylesheet" href="<s:config name="style-prefix" />code_editor.css?v=327f54f3e299" type="text/css" />
+<script defer src="<s:config name="style-prefix" />prism.js"></script>
+<script defer src="<s:config name="style-prefix" />code_editor.js?v=2bca9033287d"></script>
+<script>var codeEditorKeysMessage="<s:_>Tab: indent; Shift+Tab: unindent; Escape, Tab: leave editor</s:_>";</script>
+<% } %>
 <% if (cnts && cnts->css_url && *cnts->css_url) { %>
 <link rel="stylesheet" href="<s:v value="cnts->css_url" />" type="text/css" />
 <% } %>
@@ -51,9 +83,11 @@ MathJax = {
 #endif
 %>
 <title><% if (phr) { %><s:v checkExpr="" value="phr->name_arm" escape="false" /><% } %> [<% if (extra) { %><s:v checkExpr="" value="extra->contest_arm" escape="false" /><% } %>]: <s:v value="title" escape="false" /></title></head>
-<body<%
+<body<% if (phr->action == NEW_SRV_ACTION_TEAM_NAME_SETUP_PAGE || phr->action == NEW_SRV_ACTION_TEAM_NAME_SETUP_SAVE) { %> class="team-name-page"<% } %><%
 #if defined CONF_ENABLE_AJAX && CONF_ENABLE_AJAX
+  if (phr->action != NEW_SRV_ACTION_TEAM_NAME_SETUP_PAGE && phr->action != NEW_SRV_ACTION_TEAM_NAME_SETUP_SAVE) {
 %> onload="startClock()"<%
+  }
 #endif
 %>><div id="main-cont"><div id="container"><div id="l12-col"><div id="l12">
 <div class="main_phrase"><% if (phr) { %><s:v checkExpr="" value="phr->name_arm" escape="false" /><% } %> [<% if (extra) { %><s:v checkExpr="" value="extra->contest_arm" escape="false" /><% } %>]: <s:v value="title" escape="false" /></div>

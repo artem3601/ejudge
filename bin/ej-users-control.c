@@ -1,6 +1,7 @@
 /* -*- mode: c -*- */
 
-/* Copyright (C) 2006-2023 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 2006-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify
@@ -31,6 +32,8 @@
 #include <stdarg.h>
 #include <ctype.h>
 #include <limits.h>
+#include <errno.h>
+#include <unistd.h>
 
 /*
  * usage: ej-users-control COMMAND CONFIG
@@ -83,10 +86,13 @@ write_help(void)
          "  OPTIONS:\n"
          "    --help    write message and exit\n"
          "    --version report version and exit\n"
+         "    --user-id ID           account for totp-reset\n"
+         "    --confirm-user-id ID   repeat the account id to confirm reset\n"
          "  COMMAND:\n"
          "    stop      stop the ej-users\n"
          "    restart   restart the ej-users\n"
          "    rotate    rotate the log file\n"
+         "    totp-reset reset TOTP and revoke sessions/API keys (root only)\n"
          /*"    status    report the ej-users status\n"*/,
          program_name, program_name);
   exit(0);
@@ -97,6 +103,16 @@ write_version(void)
 {
   printf("%s %s, compiled %s\n", program_name, compile_version, compile_date);
   exit(0);
+}
+
+static int
+parse_user_id(const char *text)
+{
+  char *end = NULL;
+  errno = 0;
+  long value = strtol(text, &end, 10);
+  if (errno || !*text || *end || value <= 0 || value > INT_MAX) startup_error("invalid user id");
+  return value;
 }
 
 int
@@ -112,15 +128,22 @@ main(int argc, char *argv[])
   int signum = 0;
   int pid;
   int date_suffix_flag = 0;
+  int user_id = 0, confirm_user_id = 0;
 
   program_name = os_GetBasename(argv[0]);
   if (argc < 2) startup_error("not enough parameters");
 
-  while (1) {
+  while (i < argc) {
     if (!strcmp(argv[i], "--help")) {
       write_help();
     } else if (!strcmp(argv[i], "--version")) {
       write_version();
+    } else if (!strcmp(argv[i], "--user-id")) {
+      if (++i >= argc || user_id) startup_error("invalid --user-id option");
+      user_id = parse_user_id(argv[i++]);
+    } else if (!strcmp(argv[i], "--confirm-user-id")) {
+      if (++i >= argc || confirm_user_id) startup_error("invalid --confirm-user-id option");
+      confirm_user_id = parse_user_id(argv[i++]);
     } else if (!strcmp(argv[i], "--date-suffix")) {
       ++i;
       date_suffix_flag = 1;
@@ -129,6 +152,7 @@ main(int argc, char *argv[])
     }
   }
 
+  if (i >= argc) startup_error("command is not specified");
   command = argv[i];
   i++;
 
@@ -146,6 +170,22 @@ main(int argc, char *argv[])
   if (!ejudge_xml_path) startup_error("ejudge.xml path is not specified");
 
   if (!(config = ejudge_cfg_parse(ejudge_xml_path, 0))) return 1;
+
+  if (!strcmp(command, "totp-reset")) {
+    if (getuid() != 0 || geteuid() != 0) op_error("TOTP reset requires root console access");
+    if (!user_id || confirm_user_id != user_id) startup_error("specify matching --user-id and --confirm-user-id");
+    if (!(userlist_clnt = userlist_clnt_open(config->socket_path))) op_error("ej-users is not running");
+    struct userlist_pk_totp_control request = {
+      .request_id = ULS_TOTP_RESET, .user_id = user_id, .confirm_user_id = confirm_user_id,
+    };
+    r = userlist_clnt_totp_control(userlist_clnt, &request, NULL);
+    userlist_clnt_close(userlist_clnt);
+    ejudge_cfg_free(config);
+    if (r != ULS_OK) op_error("%s", userlist_strerror(r < 0 ? -r : ULS_ERR_PROTOCOL));
+    printf("TOTP reset for user %d; sessions and API keys revoked. Mandatory policy retained.\n", user_id);
+    return 0;
+  }
+  if (user_id || confirm_user_id) startup_error("user id options apply only to totp-reset");
 
   if (!strcmp(command, "stop")) {
     cmd = ULS_STOP;

@@ -27,6 +27,7 @@
     int enable_main_menu = 0;
     unsigned char avatar_url[1024];
     int reg_status = 0;
+    unsigned char *submit_blocks = NULL;
 
     avatar_url[0] = 0;
 
@@ -52,6 +53,9 @@
     u = u_info.user;
     if (u) uc = userlist_get_user_contest(u, phr->contest_id);
     if (u) ui = u->cnts0;
+    submit_blocks = alloca(cs->max_prob + 1);
+    if (serve_get_user_submit_blocks(cs, view_user_id, submit_blocks, cs->max_prob + 1) < 0)
+        FAIL(NEW_SRV_ERR_OPERATION_FAILED);
 
     if (cnts && cnts->enable_avatar > 0 && ui && ui->avatar_id && ui->avatar_id[0]) {
         struct content_loaded_plugin *cp = content_plugin_get(phr->extra, phr->cnts, phr->config, NULL);
@@ -431,6 +435,36 @@
   if (u_extra) i = u_extra->warn_u;
 %><tr><td><s:_>Number of warnings</s:_>:</td><td><s:v value="i" /></td><td>&nbsp;</td><td>&nbsp;</td></tr>
 </table>
+
+<%
+  if (phr->role == USER_ROLE_ADMIN
+      && opcaps_check(phr->caps, (u && u->is_privileged) || (flags & TEAM_PRIVILEGED)
+                               ? OPCAP_PRIV_EDIT_REG : OPCAP_EDIT_REG) >= 0) {
+%>
+<h2><s:_>Submission access by problem</s:_></h2>
+<table class="b1">
+  <tr><th class="b1"><s:_>Problem</s:_></th><th class="b1"><s:_>Action</s:_></th></tr>
+<%
+    for (i = 1; i <= cs->max_prob; ++i) {
+      if (!cs->probs[i]) continue;
+%>
+  <tr><td class="b1"><s:v value="cs->probs[i]->short_name" />
+    <s:v value="cs->probs[i]->long_name" checkExpr="" /></td><td class="b1">
+    <s:form>
+      <s:hidden name="user_id" value="view_user_id" />
+      <s:hidden name="prob_id" value="i" />
+<%    if (submit_blocks[i]) { %>
+      <s:hidden name="blocked" value="0" checkExpr=">= 0" />
+      <s:submit ac="user-problem-submit" label="Unblock submissions" />
+<%    } else { %>
+      <s:hidden name="blocked" value="1" />
+      <s:submit ac="user-problem-submit" label="Block submissions" />
+<%    } %>
+    </s:form>
+  </td></tr>
+<%  } %>
+</table>
+<% } %>
 
 <%
   if (phr->role == USER_ROLE_ADMIN) {

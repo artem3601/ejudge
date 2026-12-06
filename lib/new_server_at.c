@@ -367,4 +367,12 @@ const unsigned char * const ns_symbolic_action_table[NEW_SRV_ACTION_LAST] =
   [NEW_SRV_ACTION_REVIEW_DISPLAYED_2] = "review-displayed-2",
   [NEW_SRV_ACTION_REVIEW_OPERATION_JSON] = "review-operation-json",
   [NEW_SRV_ACTION_RENDER_MARKDOWN] = "render-markdown",
+  [NEW_SRV_ACTION_JPLAG_PAGE] = "jplag-page",
+  [NEW_SRV_ACTION_JPLAG_START] = "jplag-start",
+  [NEW_SRV_ACTION_JPLAG_REPORT] = "jplag-report",
+  [NEW_SRV_ACTION_JPLAG_REVIEW] = "jplag-review",
+  [NEW_SRV_ACTION_JPLAG_DELETE] = "jplag-delete",
+  [NEW_SRV_ACTION_USER_PROBLEM_SUBMIT] = "user-problem-submit",
+  [NEW_SRV_ACTION_TEAM_NAME_SETUP_PAGE] = "team-name-setup-page",
+  [NEW_SRV_ACTION_TEAM_NAME_SETUP_SAVE] = "team-name-setup-save",
 };

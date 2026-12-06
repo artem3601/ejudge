@@ -1,6 +1,7 @@
 /* -*- mode: c -*- */
 
-/* Copyright (C) 2002-2022 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 2002-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify
@@ -2408,4 +2409,32 @@ userlist_unparse_user_role(int role)
   static char buf[64];
   snprintf(buf, sizeof(buf), "User Role #%d", role);
   return buf;
+}
+
+const struct userlist_totp *
+userlist_get_totp(const struct userlist_user *p)
+{
+  if (!p) return NULL;
+  for (const struct xml_tree *t = p->b.first_down; t; t = t->right) {
+    if (t->tag == USERLIST_T_TOTP) {
+      return &((const struct userlist_totp_node *) t)->value;
+    }
+  }
+  return NULL;
+}
+
+int
+userlist_set_totp(struct userlist_user *p, const struct userlist_totp *value)
+{
+  if (!p || !value) return -1;
+  for (struct xml_tree *t = p->b.first_down; t; t = t->right) {
+    if (t->tag == USERLIST_T_TOTP) {
+      ((struct userlist_totp_node *) t)->value = *value;
+      return 0;
+    }
+  }
+  struct userlist_totp_node *node = (struct userlist_totp_node *) userlist_node_alloc(USERLIST_T_TOTP);
+  node->value = *value;
+  xml_link_node_last(&p->b, &node->b);
+  return 0;
 }

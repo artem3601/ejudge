@@ -1,0 +1,12 @@
+--- a/bin/ej-suid-container.c
++++ b/bin/ej-suid-container.c
+@@ -14,7 +14,9 @@
+  * GNU General Public License for more details.
+  */
+ 
++#if defined __x86_64__
+ #include <asm/unistd_64.h>
++#endif
+ #include <sched.h>
+ #include <stdio.h>
+ #include <string.h>

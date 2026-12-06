@@ -3,7 +3,8 @@
 #ifndef __REUSE_HASH_H__
 #define __REUSE_HASH_H__
 
-/* Copyright (C) 1996-2014 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 1996-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 /* Created: Fri Nov  1 18:44:54 1996 by cher (Alexander Chernov) */
 
 /*

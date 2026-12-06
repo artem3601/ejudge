@@ -3,6 +3,7 @@
 #define __SERVE_STATE_H__
 
 /* Copyright (C) 2006-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify
@@ -1030,6 +1031,12 @@ serve_check_telegram_reminder(
 
 int
 serve_get_compile_reply_contest_id(const unsigned char *path);
+
+int serve_user_submit_blocked(const serve_state_t state, int user_id, int prob_id);
+int serve_get_user_submit_blocks(const serve_state_t state, int user_id, unsigned char *blocks, int size);
+int serve_set_user_submit_block(const serve_state_t state, int user_id, int prob_id, int blocked);
+int serve_team_name_setup_required(const serve_state_t state, const struct contest_desc *cnts, int user_id);
+int serve_complete_team_name_setup(const serve_state_t state, int user_id);
 
 void
 serve_notify_run_update(

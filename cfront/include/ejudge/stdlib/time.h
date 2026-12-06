@@ -4,7 +4,8 @@
 #ifndef __RCC_TIME_H__
 #define __RCC_TIME_H__  1
 
-/* Copyright (C) 2003-2005 Alexander Chernov <cher@ispras.ru> */
+/* Copyright (C) 2003-2026 Alexander Chernov <cher@ispras.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This library is free software; you can redistribute it and/or

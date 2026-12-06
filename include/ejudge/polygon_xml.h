@@ -3,6 +3,7 @@
 #define __POLYGON_XML_H__
 
 /* Copyright (C) 2025-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify
@@ -83,6 +84,8 @@ enum
     PPXML_SOLUTION_FILE,
     PPXML_SOLUTION_FILES,
 
+    PPXML_RUNS,
+    PPXML_RUN,
     PPXML_TAG_LAST,
 };
 
@@ -466,6 +469,8 @@ struct ppxml_validators
 struct ppxml_interactor
 {
     struct xml_tree b;
+    unsigned long long runs;
+    int runs_specified;
     struct ppxml_source *source;
     struct ppxml_binary *binary;
 };
@@ -649,5 +654,7 @@ struct ppxml_problem *
 ppxml_parse_str(FILE *log_f, const char *path, const char *str);
 struct ppxml_problem *
 ppxml_free(struct ppxml_problem *prob);
+const unsigned char *
+ppxml_unparse_language(int language);
 
 #endif /* __POLYGON_XML_H__ */

@@ -1,6 +1,7 @@
 # -*- mode: po; coding: UTF-8 -*-
 # ejudge messages catalog
 # Copyright (C) 2002-2026 Alexander Chernov <cher@ejudge.ru>
+# Modified by Artem Mirijanyan.
 #
 msgid ""
 msgstr ""
@@ -5349,3 +5350,289 @@ msgstr "ошибка записи"
 
 msgid "write error to server"
 msgstr "ошибка записи данных на сервер"
+
+#: csp/contests/unpriv_header.csp
+msgid "Save drafts in this tab until logout"
+msgstr "Сохранять черновики в этой вкладке до выхода"
+
+#: csp/contests/unpriv_header.csp
+msgid "Draft saved locally"
+msgstr "Черновик сохранён локально"
+
+#: csp/contests/unpriv_header.csp
+msgid "Local drafts are disabled and removed"
+msgstr "Локальные черновики отключены и удалены"
+
+#: csp/contests/unpriv_header.csp
+msgid "Cannot save drafts in this browser"
+msgstr "Не удалось сохранить черновики в этом браузере"
+
+#: csp/contests/unpriv_main_settings.csp
+msgid "Keyboard shortcuts"
+msgstr "Горячие клавиши"
+
+#: csp/contests/unpriv_main_settings.csp
+msgid "Enable navigation shortcuts in this browser"
+msgstr "Включить горячие клавиши навигации в этом браузере"
+
+#: csp/contests/unpriv_main_settings.csp
+msgid "Alt+Shift+1: information; Alt+Shift+2: problem summary; Alt+Shift+3: submissions."
+msgstr "Alt+Shift+1: информация; Alt+Shift+2: список задач; Alt+Shift+3: посылки."
+
+#: csp/contests/unpriv_main_settings.csp csp/contests/reg_main_settings.csp csp/contests/priv_main_page.csp
+msgid "Authenticator code"
+msgstr "Код аутентификатора"
+
+#: csp/contests/unpriv_main_settings.csp csp/contests/reg_main_settings.csp csp/contests/priv_main_page.csp
+msgid "Use a fresh code; a code already used to sign in cannot be reused."
+msgstr "Введите новый код: уже использованный для входа код нельзя использовать повторно."
+
+#: lib/new_server_totp.inc.c
+msgid "Main"
+msgstr "Главная"
+
+msgid "Antiplagiarism (JPlag)"
+msgstr "Антиплагиат (JPlag)"
+
+msgid "Analysis history"
+msgstr "История проверок"
+
+msgid "Analysis"
+msgstr "Проверка"
+
+msgid "Best submissions use Ejudge judging rules before the language and run-ID filters. VCS submissions are not analyzed."
+msgstr "Лучшие посылки выбираются по правилам Ejudge до фильтров языка и номеров посылок. Посылки из VCS не анализируются."
+
+msgid "Best submissions"
+msgstr "Лучшие посылки"
+
+msgid "Common template (optional source file)"
+msgstr "Общий шаблон (необязательный файл исходного кода)"
+
+msgid "Delete this analysis and its files"
+msgstr "Удалить эту проверку и её файлы"
+
+msgid "Second run"
+msgstr "Вторая посылка"
+
+msgid "Include hidden submissions"
+msgstr "Включить скрытые посылки"
+
+msgid "JPlag is not configured. Existing contest functionality remains available."
+msgstr "JPlag не настроен. Существующие функции контеста остаются доступны."
+
+msgid "Not analyzed: fewer than two submissions."
+msgstr "Не анализируется: меньше двух посылок."
+
+msgid "Open contest"
+msgstr "Открыть контест"
+
+msgid "Open report"
+msgstr "Открыть отчёт"
+
+msgid "Reviewed pairs"
+msgstr "Рассмотренные пары"
+
+msgid "Reviewed"
+msgstr "Рассмотрено"
+
+msgid "Run IDs"
+msgstr "Номера посылок"
+
+msgid "Run analysis"
+msgstr "Запустить проверку"
+
+msgid "Similarity alone does not establish plagiarism. Jury decisions remain manual."
+msgstr "Процент сходства сам по себе не доказывает плагиат. Решение принимает жюри."
+
+msgid "Similarity threshold"
+msgstr "Порог сходства"
+
+msgid "optional, separated by spaces or commas"
+msgstr "необязательно, через пробелы или запятые"
+
+msgid "Preparing analysis"
+msgstr "Подготовка проверки"
+
+msgid "Analysis queued"
+msgstr "В очереди"
+
+msgid "Analysis running"
+msgstr "Проверка выполняется"
+
+msgid "Analysis finished"
+msgstr "Проверка завершена"
+
+msgid "Analysis failed"
+msgstr "Ошибка проверки"
+
+msgid "Analysis interrupted"
+msgstr "Проверка прервана"
+
+msgid "Browser notifications"
+msgstr "Браузерные уведомления"
+
+msgid "Notify about completed testing, jury replies and announcements while this tab is in the background"
+msgstr "Уведомлять о завершении проверки, ответах жюри и объявлениях, когда вкладка в фоне"
+
+msgid "Uses the existing status refresh interval. Notifications do not contain source code or message text."
+msgstr "Используется существующий интервал обновления. Уведомления не содержат исходный код или текст сообщений."
+
+msgid "A new jury reply is available. Open messages to read it."
+msgstr "Получен новый ответ жюри. Откройте сообщения, чтобы прочитать его."
+
+msgid "A new announcement is available. Open messages to read it."
+msgstr "Опубликовано новое объявление. Откройте сообщения, чтобы прочитать его."
+
+msgid "Browser notifications are unavailable. Use the existing status and messages pages."
+msgstr "Браузерные уведомления недоступны. Используйте обычные страницы состояния и сообщений."
+
+msgid "Notification permission was not granted."
+msgstr "Разрешение на уведомления не получено."
+
+msgid "Compare own submissions"
+msgstr "Сравнение своих посылок"
+
+msgid "Cannot compare these sources. Check run IDs and source access."
+msgstr "Не удалось сравнить исходники. Проверьте номера посылок и доступ к исходному коду."
+
+msgid "Sources are too large or too different for automatic alignment. Use the original source pages."
+msgstr "Исходники слишком велики или сильно различаются для автоматического сопоставления. Откройте обычные страницы исходников."
+
+msgid "Loading sources..."
+msgstr "Загрузка исходников..."
+
+msgid "Source comparison requires JavaScript. The original source view remains available."
+msgstr "Для сравнения нужен JavaScript. Обычный просмотр исходника остаётся доступен."
+
+msgid "Close comparison"
+msgstr "Закрыть сравнение"
+
+msgid "Antiplagiat"
+msgstr "Antiplagiat"
+
+msgid "Antiplagiat: analyze displayed submissions"
+msgstr "Antiplagiat: проверить отображаемые посылки"
+
+msgid "Completed with group errors"
+msgstr "Завершено с ошибками отдельных групп"
+
+msgid "Copy the Main-page expression"
+msgstr "Скопировать фильтр с Main"
+
+msgid "How to read reports"
+msgstr "Как читать отчёты"
+
+msgid "Open the report for the required problem and language. In the Viewer, select a pair to see the matching code side by side."
+msgstr "Откройте отчёт нужной задачи и языка. В просмотрщике выберите пару решений: их код и совпадения будут показаны рядом."
+
+msgid "run_000123 in the Viewer means Ejudge submission #123. The table below shows its participant, language and verdict."
+msgstr "run_000123 в просмотрщике означает посылку Ejudge №123. В таблице ниже указаны её участник, язык и вердикт."
+
+msgid "Inspect the highlighted fragments and the task template. A high percentage alone is not proof. Return here to mark the pair as reviewed and leave a jury comment."
+msgstr "Изучите выделенные фрагменты с учётом шаблона задачи. Сам по себе высокий процент ничего не доказывает. Здесь можно отметить рассмотренную пару и оставить комментарий жюри."
+
+msgid "Minimum matching tokens"
+msgstr "Минимальное число совпадающих токенов"
+
+msgid "Short programs: 5 tokens"
+msgstr "Короткие программы: 5 токенов"
+
+msgid "0 uses JPlag's language default. Very short solutions may need 5 tokens. Lower values increase accidental matches; similarity is not proof of plagiarism."
+msgstr "0 — стандартное значение JPlag для языка. Для очень коротких решений может потребоваться 5 токенов. Уменьшение увеличивает число случайных совпадений; сходство не доказывает плагиат."
+
+msgid "Submission filter"
+msgstr "Фильтр посылок"
+
+msgid "Same filter syntax as the Main page:"
+msgstr "Синтаксис фильтра такой же, как на Main:"
+
+msgid "Filter documentation"
+msgstr "Описание фильтров"
+
+msgid "Parser"
+msgstr "Парсер"
+
+msgid "Text (no language parser)"
+msgstr "Text (без языкового парсера)"
+
+msgid "Languages come from this contest's compiler configuration. Choose a JPlag parser for each language. Text mode can compare unsupported text languages without pretending to parse their syntax. Archives and VCS submissions are excluded."
+msgstr "Список языков берётся из настроек компиляторов контеста. Для каждого можно выбрать парсер JPlag. Text сравнивает текст на остальных языках без разбора их синтаксиса. Архивы и VCS-посылки исключены."
+
+msgid "JPlag diagnostics"
+msgstr "Диагностика JPlag"
+
+msgid "Worker diagnostics"
+msgstr "Диагностика запуска"
+
+msgid "The programs are shorter than JPlag's minimum token count. Try 5 tokens for short solutions, or narrow the selection. Lower values can produce more accidental matches."
+msgstr "Программы короче минимального числа токенов JPlag. Попробуйте 5 токенов для коротких решений или сузьте выборку. Меньшее значение может давать больше случайных совпадений."
+
+msgid "This group could not be analyzed. Other completed reports remain available."
+msgstr "Эту группу не удалось проанализировать. Остальные готовые отчёты доступны."
+
+msgid "Invalid selection from the Main page. Apply the filter again."
+msgstr "Некорректная выборка с Main. Примените фильтр ещё раз."
+
+msgid "The Main-page selection is empty or too large. Narrow the filter before starting analysis."
+msgstr "Выборка с Main пуста или слишком велика. Уточните фильтр перед запуском."
+
+msgid "All submissions"
+msgstr "Все посылки"
+
+msgid "All"
+msgstr "Все"
+
+msgid "New analysis"
+msgstr "Новая проверка"
+
+msgid "Copied"
+msgstr "Скопировано"
+
+msgid "Copy failed"
+msgstr "Не удалось скопировать"
+
+msgid "Save drafts locally until logout"
+msgstr "Сохранять черновики локально до выхода из аккаунта"
+
+msgid "Keep drafts after closing the browser (personal devices only)"
+msgstr "Сохранять после закрытия браузера (только на личном устройстве)"
+
+msgid "Use this code for a test run"
+msgstr "Использовать этот код для запуска на своём тесте"
+
+msgid "Use this code in the submission form"
+msgstr "Перенести этот код в форму отправки"
+
+msgid "Replace the code or selected file in the other form?"
+msgstr "Заменить код или выбранный файл в другой форме?"
+
+msgid "Submission access by problem"
+msgstr "Отправка решений по задачам"
+
+msgid "Block submissions"
+msgstr "Заблокировать отправку"
+
+msgid "Unblock submissions"
+msgstr "Разблокировать отправку"
+
+msgid "Submissions for this problem are blocked."
+msgstr "Отправка решений по этой задаче заблокирована."
+
+msgid "Team registration"
+msgstr "Регистрация команды"
+
+msgid "Surname 1"
+msgstr "Фамилия 1"
+
+msgid "Surname 2"
+msgstr "Фамилия 2"
+
+msgid "Surname 3"
+msgstr "Фамилия 3"
+
+msgid "Leave a surname empty if there is no participant."
+msgstr "Оставьте фамилию пустой, если участника нет."
+
+msgid "Enter a team name and check the surnames."
+msgstr "Введите название команды и проверьте фамилии."

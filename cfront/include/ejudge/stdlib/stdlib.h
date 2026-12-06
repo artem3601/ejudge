@@ -4,7 +4,8 @@
 #ifndef __RCC_STDLIB_H__
 #define __RCC_STDLIB_H__
 
-/* Copyright (C) 1999-2004 Alexander Chernov <cher@ispras.ru> */
+/* Copyright (C) 1999-2026 Alexander Chernov <cher@ispras.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This library is free software; you can redistribute it and/or

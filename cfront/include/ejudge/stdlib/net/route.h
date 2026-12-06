@@ -1,5 +1,6 @@
 /* $Id$ */
-/* Copyright (C) 2004,2005 Alexander Chernov */
+/* Copyright (C) 2004,2005-2026 Alexander Chernov */
+/* Modified by Artem Mirijanyan. */
 
 /* This file is derived from `net/route.h' of the GNU C Library,
    version 2.3.2. The original copyright follows. */

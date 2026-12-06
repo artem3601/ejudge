@@ -1,5 +1,6 @@
 /* $Id$ */
-/* Copyright (C) 2004 Alexander Chernov */
+/* Copyright (C) 2004-2026 Alexander Chernov */
+/* Modified by Artem Mirijanyan. */
 
 /* This file is derived from `float.h' of the GNU C Compiler,
    version 3.2.3. The original copyright follows. */

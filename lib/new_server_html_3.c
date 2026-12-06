@@ -1,6 +1,7 @@
 /* -*- mode: c -*- */
 
-/* Copyright (C) 2006-2021 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 2006-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify
@@ -238,6 +239,13 @@ ns_header(
 
   process_template(out, templ, content_type, charset, title, 0,
                    script_part, body_attr, locale_id, logo_url, css_url);
+}
+
+const unsigned char *
+ns_get_contest_logo_url(const struct contest_desc *cnts)
+{
+  if (cnts && cnts->logo_url && *cnts->logo_url) return cnts->logo_url;
+  return (const unsigned char *) CONF_STYLE_PREFIX "logo3.png";
 }
 
 void

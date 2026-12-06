@@ -4,6 +4,7 @@
 #define __EJUDGE_CFG_H__ 1
 
 /* Copyright (C) 2002-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify
@@ -90,6 +91,7 @@ struct ejudge_cfg
   int enable_oauth;
   int disable_autoupdate_standings;
   int enable_telegram_registration;
+  int require_admin_totp;
 
   // WebSocket port number
   int contests_ws_port;
@@ -163,6 +165,19 @@ struct ejudge_cfg
 
   unsigned char *default_compile_queue;
   unsigned char *default_run_queue;
+  unsigned char *totp_key_dir;
+
+  unsigned char *jplag_java_path;
+  unsigned char *jplag_jar_path;
+  unsigned char *jplag_viewer_dir;
+  long long jplag_max_memory;
+  long long jplag_cpu_count;
+  long long jplag_cpu_limit;
+  long long jplag_real_time_limit;
+  long long jplag_max_processes;
+  long long jplag_parallelism;
+  long long jplag_max_input_size;
+  long long jplag_max_report_size;
 };
 
 struct ejudge_cfg *ejudge_cfg_parse(char const *, int no_system_lookup);

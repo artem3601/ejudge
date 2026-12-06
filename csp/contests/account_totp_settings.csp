@@ -1,0 +1,33 @@
+<%
+    int totp_password_enabled = 0;
+#if CONF_ENABLE_TOTP - 0 == 1
+    if (phr->config->totp_key_dir || phr->config->require_admin_totp) {
+      struct userlist_pk_totp_control request = {
+        .request_id = ULS_TOTP_STATUS, .user_id = phr->user_id,
+        .cookie = phr->session_id, .client_key = phr->client_key,
+      };
+      struct userlist_pk_totp_status status = {};
+      int result = ns_open_ul_connection(phr->fw_state) < 0 ? -ULS_ERR_DISCONNECT
+        : userlist_clnt_totp_control(ul_conn, &request, &status);
+      totp_password_enabled = result == ULS_TOTP_STATUS_DATA && status.enabled;
+%>
+<div class="h2-long"><h2><s:_>Two-factor authentication</s:_></h2></div>
+<% if (result != ULS_TOTP_STATUS_DATA) { %>
+<p><s:_>Authenticator settings are temporarily unavailable.</s:_></p>
+<% } else if (status.enabled) { %>
+<p><s:_>Authenticator connected. Contact an administrator to recover access.</s:_></p>
+<% } else { %>
+<p><s:_>Connect Google Authenticator to protect your account.</s:_></p>
+<p><s:_>Use your account registration password, even if this contest has a separate team password.</s:_></p>
+<s:form>
+<s:hidden name="totp_enroll" value="1" />
+<label><s:_>Registration password</s:_>: <s:password name="totp_password" value="" size="16" /></label>
+<s:submit ac="view-settings" label="Connect authenticator" />
+</s:form>
+<% } %>
+<% if (result == ULS_TOTP_STATUS_DATA && status.required) { %>
+<p><s:_>An administrator requires two-factor authentication for this account.</s:_></p>
+<% } %>
+<% }
+#endif
+%>

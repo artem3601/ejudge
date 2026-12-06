@@ -1,6 +1,7 @@
 /* -*- mode: c -*- */
 
-/* Copyright (C) 2002-2022 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 2002-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify
@@ -122,6 +123,7 @@ static char const * const elem_map[] =
   "usergroup",
   "usergroupmembers",
   "usergroupmember",
+  "totp",
 
   0
 };
@@ -178,6 +180,7 @@ static char const * const attr_map[] =
   "total",
   "is_ws",
   "is_job",
+  "mfa_level",
 
   0
 };
@@ -185,6 +188,7 @@ static size_t const elem_sizes[USERLIST_LAST_TAG] =
 {
   [USERLIST_T_USERLIST] = sizeof(struct userlist_list),
   [USERLIST_T_USER] = sizeof(struct userlist_user),
+  [USERLIST_T_TOTP] = sizeof(struct userlist_totp_node),
   [USERLIST_T_MEMBER] = sizeof(struct userlist_member),
   [USERLIST_T_COOKIE] = sizeof(struct userlist_cookie),
   [USERLIST_T_CONTEST] = sizeof(struct userlist_contest),
@@ -558,6 +562,9 @@ parse_cookies(
       case USERLIST_A_IS_JOB:
           if (xml_attr_bool(a, &c->is_job) < 0) return -1;
         break;
+      case USERLIST_A_MFA_LEVEL:
+          if (xml_attr_bool(a, &c->mfa_level) < 0) return -1;
+          break;
       case USERLIST_A_EXPIRE:
         if (xml_parse_date(NULL, path, a->line, a->column, a->text, &c->expire) < 0)
           return -1;
@@ -1177,6 +1184,14 @@ do_parse_user(char const *path, struct userlist_user *usr)
       usr->cookies = t;
       if (parse_cookies(path, t, usr) < 0) return -1;
       break;
+    case USERLIST_T_TOTP:
+      if (userlist_get_totp(usr) != &((struct userlist_totp_node *) t)->value)
+        return xml_err_elem_redefined(t);
+      if (t->first || t->first_down
+          || userlist_parse_totp(t->text, &((struct userlist_totp_node *) t)->value) < 0)
+        return xml_err_elem_invalid(t);
+      xfree(t->text); t->text = NULL;
+      break;
     case USERLIST_T_EXTRA1:
       if (xml_leaf_elem(t, &usr->extra1, 1, 1) < 0) return -1;
       xml_unlink_node(t);
@@ -1758,7 +1773,7 @@ unparse_members(const struct userlist_members *p, FILE *f)
   }
 }
 static void
-unparse_cookies(const struct xml_tree *p, FILE *f)
+unparse_cookies(const struct xml_tree *p, FILE *f, int flags)
 {
   struct userlist_cookie *c;
   unsigned char buf[64];
@@ -1793,6 +1808,9 @@ unparse_cookies(const struct xml_tree *p, FILE *f)
     }
     if (c->is_job > 0) {
       fprintf(f, " %s=\"%s\"", attr_map[USERLIST_A_IS_JOB], xml_unparse_bool(c->is_job));
+    }
+    if (c->mfa_level > 0 && (flags & USERLIST_SHOW_TOTP)) {
+      fprintf(f, " %s=\"%s\"", attr_map[USERLIST_A_MFA_LEVEL], xml_unparse_bool(c->mfa_level));
     }
     if (c->locale_id >= 0) {
       fprintf(f, " %s=\"%d\"", attr_map[USERLIST_A_LOCALE_ID], c->locale_id);
@@ -2144,6 +2162,13 @@ userlist_real_unparse_user(
   }
   fputs(">\n", f);
 
+  const struct userlist_totp *totp = userlist_get_totp(p);
+  if (mode == USERLIST_MODE_ALL && (flags & USERLIST_SHOW_TOTP) && totp && totp->revision) {
+    unsigned char text[256];
+    if (userlist_unparse_totp(totp, text, sizeof(text)) >= 0) {
+      xml_unparse_text(f, elem_map[USERLIST_T_TOTP], text, "    ");
+    }
+  }
   if (p->login) {
     snprintf(attr_str, sizeof(attr_str), " %s=\"%s\"",
              attr_map[USERLIST_A_PUBLIC], xml_unparse_bool(p->show_login));
@@ -2173,7 +2198,7 @@ userlist_real_unparse_user(
     unparse_attributed_elem(f, USERLIST_T_EMAIL, p->email, attr_str, "    ");
   }
   if (mode == USERLIST_MODE_ALL) {
-    unparse_cookies(p->cookies, f);
+    unparse_cookies(p->cookies, f, flags);
   }
   unparse_contests(p->contests, f, USERLIST_MODE_STAND, contest_id);
 
@@ -2338,7 +2363,8 @@ userlist_unparse(struct userlist_list *p, FILE *f)
     fprintf(f, " %s=\"%s\"", attr_map[USERLIST_A_NAME], p->name);
   fputs(">\n", f);
   for (i = 1; i < p->user_map_size; i++)
-    userlist_real_unparse_user(p->user_map[i], f, 0, -1, USERLIST_SHOW_REG_PASSWD | USERLIST_SHOW_CNTS_PASSWD);
+    userlist_real_unparse_user(p->user_map[i], f, 0, -1,
+                              USERLIST_SHOW_REG_PASSWD | USERLIST_SHOW_CNTS_PASSWD | USERLIST_SHOW_TOTP);
 
   unparse_usergroups(f, p);
   unparse_usergroupmembers(f, p);

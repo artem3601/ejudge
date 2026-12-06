@@ -1,7 +1,8 @@
 #!/bin/sh
 # -*- coding: utf-8 -*-
 # $Id$
-# Copyright (c) 2010 Alexander Chernov <cher@ejudge.ru>
+# Copyright (c) 2010-2026 Alexander Chernov <cher@ejudge.ru>
+# Modified by Artem Mirijanyan.
 
 LANG_CONFIG_DIR="@lang_config_dir@"
 

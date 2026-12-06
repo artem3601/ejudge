@@ -1,6 +1,7 @@
 /* -*- mode: c -*- */
 
 /* Copyright (C) 2006-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify
@@ -15,6 +16,7 @@
  */
 
 #include "ejudge/config.h"
+#include "ejudge/jplag.h"
 #include "ejudge/ej_types.h"
 #include "ejudge/ej_limits.h"
 #include "ejudge/http_request.h"
@@ -103,6 +105,7 @@
 #include <fcntl.h>
 #include <errno.h>
 #include <dirent.h>
+#include <poll.h>
 
 #if CONF_HAS_LIBINTL - 0 == 1
 #include <libintl.h>
@@ -876,10 +879,11 @@ ns_loop_callback(struct server_framework_state *state, const struct ejudge_cfg *
         ASSERT(e);
         e->last_access_time = cur_time;
       }
+      struct server_framework_job *next_job = job->next;
       if (job->vt->run(job, cnts, e, &count, MAX_WORK_BATCH)) {
         nsf_remove_job(state, job);
       }
-      job = job->next;
+      job = next_job;
     }
   }
 
@@ -967,6 +971,10 @@ ns_post_select_callback(struct server_framework_state *state)
 static void
 close_ul_connection(struct server_framework_state *state)
 {
+  if (ejudge_config && (ejudge_config->totp_key_dir || ejudge_config->require_admin_totp)) {
+    idc_invalidate(&main_id_cache, 0);
+    nsf_invalidate_client_auth(state, 0);
+  }
   if (!ul_conn) return;
 
   nsf_remove_watch(state, userlist_clnt_get_fd(ul_conn));
@@ -993,6 +1001,12 @@ ul_conn_callback(struct server_framework_state *state,
       close_ul_connection(state);
       break;
     } else {
+      if (contest_id <= 0) {
+        nsf_invalidate_client_auth(state, -contest_id);
+        idc_invalidate(&main_id_cache, -contest_id);
+        if (userlist_clnt_bytes_available(ul_conn) <= 0) break;
+        continue;
+      }
       e = ns_try_contest_extra(contest_id);
       if (!e) {
         err("userlist-server notification: %d - no such contest", contest_id);
@@ -1012,6 +1026,11 @@ static void
 ul_notification_callback(void *user_data, int contest_id)
 {
   struct contest_extra *e;
+  if (contest_id <= 0) {
+    nsf_invalidate_client_auth(user_data, -contest_id);
+    idc_invalidate(&main_id_cache, -contest_id);
+    return;
+  }
 
   e = ns_try_contest_extra(contest_id);
   if (!e) {
@@ -1051,7 +1070,13 @@ ns_open_ul_connection(struct server_framework_state *state)
     return -1;
   }
 
-  userlist_clnt_set_notification_callback(ul_conn, ul_notification_callback, 0);
+  userlist_clnt_set_notification_callback(ul_conn, ul_notification_callback, state);
+  if ((ejudge_config->totp_key_dir || ejudge_config->require_admin_totp)
+      && userlist_clnt_totp_watch(ul_conn) != ULS_OK) {
+    err("open_connection: cannot subscribe to authorization invalidation");
+    close_ul_connection(state);
+    return -1;
+  }
 
   // add notifications for all the active contests
   for (eind = 0; eind < extra_u; eind++) {
@@ -1587,6 +1612,8 @@ ns_check_contest_events(
 static int
 priv_external_action(FILE *out_f, struct http_request_info *phr);
 
+#include "new_server_totp.inc.c"
+
 static void
 privileged_page_login_page(FILE *fout, struct http_request_info *phr)
 {
@@ -1704,6 +1731,7 @@ static void
 privileged_page_login(FILE *fout,
                       struct http_request_info *phr)
 {
+  if (ns_totp_finish_page(fout, phr, 1)) return;
   const unsigned char *login = NULL, *password = NULL, *s;
   int r, n;
   const struct contest_desc *cnts = 0;
@@ -1762,13 +1790,18 @@ privileged_page_login(FILE *fout,
 
   if (ns_open_ul_connection(phr->fw_state) < 0)
     return error_page(fout, phr, 1, NEW_SRV_ERR_USERLIST_SERVER_DOWN);
-  if ((r = userlist_clnt_priv_login(ul_conn, ULS_PRIV_CHECK_USER,
+  if (ejudge_config->totp_key_dir || ejudge_config->require_admin_totp) {
+    if (ns_totp_password_login(fout, phr, ULS_PRIV_CHECK_USER, login, password, &r)) return;
+  } else {
+    r = userlist_clnt_priv_login(ul_conn, ULS_PRIV_CHECK_USER,
                                     &phr->ip, phr->client_key,
                                     phr->ssl_flag, phr->contest_id,
                                     phr->locale_id, phr->role, login,
                                     password, &phr->user_id,
                                     &phr->session_id, &phr->client_key,
-                                    0, &phr->name)) < 0) {
+                                    0, &phr->name);
+  }
+  if (r < 0) {
     switch (-r) {
     case ULS_ERR_INVALID_LOGIN:
     case ULS_ERR_INVALID_PASSWORD:
@@ -3344,7 +3377,7 @@ priv_change_password(
     error_page(fout, phr, 1, NEW_SRV_ERR_USERLIST_SERVER_DOWN);
     goto cleanup;
   }
-  r = userlist_clnt_set_passwd(ul_conn, cmd, phr->user_id, phr->contest_id, 0, p0, p1, NULL);
+  r = ns_totp_set_passwd(phr, cmd, p0, p1);
   if (r < 0) {
     fprintf(phr->log_f, "%s\n", userlist_strerror(-r));
     error_page(fout, phr, 1, NEW_SRV_ERR_PWD_UPDATE_FAILED);
@@ -7923,8 +7956,49 @@ typedef int (*action_handler2_t)(FILE *fout,
                                  const struct contest_desc *cnts,
                                  struct contest_extra *extra);
 
+static int
+priv_user_problem_submit(
+        FILE *fout,
+        FILE *log_f,
+        struct http_request_info *phr,
+        const struct contest_desc *cnts,
+        struct contest_extra *extra)
+{
+  serve_state_t cs = extra->serve_state;
+  int user_id = 0, prob_id = 0, blocked = -1;
+  struct teamdb_export user;
+  if (phr->role != USER_ROLE_ADMIN) return -NEW_SRV_ERR_PERMISSION_DENIED;
+  const unsigned char *method = hr_getenv(phr, "REQUEST_METHOD");
+  if (!method || strcmp(method, "POST")
+      || !totp_check_origin(phr->ssl_flag, method, hr_getenv(phr, "HTTP_HOST"),
+                            hr_getenv(phr, "HTTP_ORIGIN"), hr_getenv(phr, "HTTP_SEC_FETCH_SITE")))
+    return -NEW_SRV_ERR_PERMISSION_DENIED;
+  if (hr_cgi_param_int(phr, "user_id", &user_id) < 0 || user_id <= 0
+      || teamdb_lookup(cs->teamdb_state, user_id) <= 0) return -NEW_SRV_ERR_INV_USER_ID;
+  teamdb_export_team(cs->teamdb_state, user_id, &user);
+  int privileged = (teamdb_get_flags(cs->teamdb_state, user_id) & TEAM_PRIVILEGED)
+                   || (user.user && user.user->is_privileged);
+  if (opcaps_check(phr->caps, OPCAP_GET_USER) < 0
+      || opcaps_check(phr->caps, privileged ? OPCAP_PRIV_EDIT_REG : OPCAP_EDIT_REG) < 0)
+    return -NEW_SRV_ERR_PERMISSION_DENIED;
+  if (hr_cgi_param_int(phr, "prob_id", &prob_id) < 0 || prob_id <= 0
+      || prob_id > cs->max_prob || !cs->probs[prob_id]) return -NEW_SRV_ERR_INV_PROB_ID;
+  if (hr_cgi_param_int(phr, "blocked", &blocked) < 0 || (blocked != 0 && blocked != 1))
+    return -NEW_SRV_ERR_INV_PARAM;
+  if (serve_set_user_submit_block(cs, user_id, prob_id, blocked) < 0)
+    return -NEW_SRV_ERR_OPERATION_FAILED;
+  info("audit:%s:%d:%d:%d:%d:%d", phr->action_str, phr->user_id, cnts->id, user_id, prob_id, blocked);
+  snprintf(phr->next_extra, sizeof(phr->next_extra), "user_id=%d", user_id);
+  return NEW_SRV_ACTION_VIEW_USER_INFO;
+}
+
 static action_handler2_t priv_actions_table_2[NEW_SRV_ACTION_LAST] =
 {
+  [NEW_SRV_ACTION_USER_PROBLEM_SUBMIT] = priv_user_problem_submit,
+  [NEW_SRV_ACTION_JPLAG_START] = ns_priv_jplag_operation,
+  [NEW_SRV_ACTION_JPLAG_REPORT] = ns_priv_jplag_operation,
+  [NEW_SRV_ACTION_JPLAG_REVIEW] = ns_priv_jplag_operation,
+  [NEW_SRV_ACTION_JPLAG_DELETE] = ns_priv_jplag_operation,
   /* for priv_generic_operation */
   [NEW_SRV_ACTION_USERS_REMOVE_REGISTRATIONS] = priv_registration_operation,
   [NEW_SRV_ACTION_USERS_SET_PENDING] = priv_registration_operation,
@@ -8221,6 +8295,24 @@ ns_unparse_answers(
         int enable_js,
         const unsigned char *class_name);
 
+static const unsigned char *
+get_attachment_rest_path(struct http_request_info *phr, int first, unsigned char *buf, size_t size)
+{
+  size_t used = 0;
+  for (int i = first; i < phr->rest_count; ++i) {
+    const unsigned char *part = phr->rest_args[i];
+    if (!part || !*part || strchr(part, '/') || strstr(part, "..") || !strcmp(part, ".")) return NULL;
+    size_t length = strlen(part);
+    if (used + length + (used > 0) >= size) return NULL;
+    if (used) buf[used++] = '/';
+    memcpy(buf + used, part, length);
+    used += length;
+  }
+  if (!used) return NULL;
+  buf[used] = 0;
+  return buf;
+}
+
 static void
 priv_get_file(
         FILE *fout,
@@ -8233,7 +8325,7 @@ priv_get_file(
   const struct section_problem_data *prob = 0;
   int retval = 0, prob_id, n, variant = 0, mime_type = 0;
   const unsigned char *s = 0;
-  path_t fname, fpath, sfx;
+  path_t fname, fpath, sfx, attachment;
   char *file_bytes = 0;
   size_t file_size = 0;
   const unsigned char *content_type = 0;
@@ -8272,7 +8364,8 @@ priv_get_file(
         FAIL(NEW_SRV_ERR_INV_VARIANT);
       }
       variant = v;
-      s = phr->rest_args[5];
+      s = get_attachment_rest_path(phr, 5, attachment, sizeof(attachment));
+      if (!s) FAIL(NEW_SRV_ERR_INV_FILE_NAME);
     } else {
       if (hr_cgi_param_int_opt(phr, "variant", &variant, 0) < 0)
         FAIL(NEW_SRV_ERR_INV_VARIANT);
@@ -8283,7 +8376,8 @@ priv_get_file(
     }
   } else {
     if (phr->rest_count > 4) {
-      s = phr->rest_args[4];
+      s = get_attachment_rest_path(phr, 4, attachment, sizeof(attachment));
+      if (!s) FAIL(NEW_SRV_ERR_INV_FILE_NAME);
     } else {
       if (hr_cgi_param(phr, "file", &s) <= 0 || strchr(s, '/'))
         FAIL(NEW_SRV_ERR_INV_FILE_NAME);
@@ -8305,12 +8399,13 @@ priv_get_file(
   }
   mime_type = mime_type_parse_suffix(sfx);
   content_type = mime_type_get_type(mime_type);
+  if (!strcasecmp(sfx, ".css")) content_type = "text/css";
 
   if (generic_read_file(&file_bytes, 0, &file_size, 0, 0, fpath, "") < 0)
     FAIL(NEW_SRV_ERR_INV_FILE_NAME);
 
   fprintf(fout, "Content-type: %s\n", content_type);
-  if (mime_type != MIME_TYPE_TEXT_HTML) {
+  if (mime_type != MIME_TYPE_TEXT_HTML && strcasecmp(sfx, ".css")) {
     fprintf(fout, "Content-Disposition: attachment; filename=\"%s\"\n", s);
   }
   fprintf(fout, "\n");
@@ -12220,6 +12315,7 @@ typedef void (*action_handler_t)(FILE *fout,
 
 static action_handler_t actions_table[NEW_SRV_ACTION_LAST] =
 {
+  [NEW_SRV_ACTION_USER_PROBLEM_SUBMIT] = priv_generic_operation,
   [NEW_SRV_ACTION_USERS_REMOVE_REGISTRATIONS] = priv_generic_operation,
   [NEW_SRV_ACTION_USERS_SET_PENDING] = priv_generic_operation,
   [NEW_SRV_ACTION_USERS_SET_STATUS] = priv_generic_operation,
@@ -12466,10 +12562,16 @@ static action_handler_t actions_table[NEW_SRV_ACTION_LAST] =
   [NEW_SRV_ACTION_REVIEW_DISPLAYED_2] = priv_generic_operation,
   [NEW_SRV_ACTION_REVIEW_OPERATION_JSON] = ns_priv_review_operation_json,
   [NEW_SRV_ACTION_RENDER_MARKDOWN] = ns_priv_render_markdown,
+  [NEW_SRV_ACTION_JPLAG_PAGE] = priv_generic_page,
+  [NEW_SRV_ACTION_JPLAG_START] = priv_generic_operation,
+  [NEW_SRV_ACTION_JPLAG_REPORT] = priv_generic_operation,
+  [NEW_SRV_ACTION_JPLAG_REVIEW] = priv_generic_operation,
+  [NEW_SRV_ACTION_JPLAG_DELETE] = priv_generic_operation,
 };
 
 static const unsigned char * const external_priv_action_names[NEW_SRV_ACTION_LAST] =
 {
+  [NEW_SRV_ACTION_JPLAG_PAGE] = "priv_jplag_page",
   [NEW_SRV_ACTION_MAIN_PAGE] = "priv_main_page",
   [NEW_SRV_ACTION_VIEW_USERS] = "priv_users_page",
   [NEW_SRV_ACTION_PRIV_USERS_VIEW] = "priv_priv_users_page",
@@ -12771,6 +12873,26 @@ copy_cti_to_phr(
   cti->access_time = current_time;
 }
 
+/* Consume authorization invalidations before consulting cached cookies or
+ * API keys. This adds no SQL query or polling request to ej-users. */
+static void
+ns_drain_auth_notifications(struct http_request_info *phr)
+{
+  if (!ejudge_config->totp_key_dir && !ejudge_config->require_admin_totp) return;
+  if (!ul_conn) {
+    idc_invalidate(&main_id_cache, 0);
+    return;
+  }
+  struct pollfd fd = { .fd = userlist_clnt_get_fd(ul_conn), .events = POLLIN };
+  int result;
+  do { result = poll(&fd, 1, 0); } while (result < 0 && errno == EINTR);
+  if (result < 0 || (fd.revents & (POLLHUP | POLLERR | POLLNVAL))) {
+    close_ul_connection(phr->fw_state);
+  } else if (fd.revents & POLLIN) {
+    ul_conn_callback(phr->fw_state, NULL, NSF_READ);
+  }
+}
+
 static int
 priv_check_cached_key(struct http_request_info *phr)
 {
@@ -12781,6 +12903,7 @@ priv_check_cached_key(struct http_request_info *phr)
 
   rdtscll(tsc_start);
 
+  ns_drain_auth_notifications(phr);
   time_t current_time = time(NULL);
   struct cached_token_info *cti = tc_find(&main_id_cache.t, phr->token, key_contest_id);
 
@@ -12816,7 +12939,9 @@ priv_check_cached_key(struct http_request_info *phr)
   }
 
   if (ns_open_ul_connection(phr->fw_state) < 0) {
-    if (cti && cti->used && cti->cmd == ULS_GET_API_KEY
+    cti = tc_find(&main_id_cache.t, phr->token, key_contest_id);
+    if (!ejudge_config->totp_key_dir && !ejudge_config->require_admin_totp
+        && cti && cti->used && cti->cmd == ULS_GET_API_KEY
         //&& !ej_ip_cmp(&phr->ip, &cti->origin_ip)
         //&& phr->ssl_flag == cti->ssl_flag
         && (cti->expiry_time <= 0 || current_time < cti->expiry_time)
@@ -12840,8 +12965,11 @@ priv_check_cached_key(struct http_request_info *phr)
   struct userlist_api_key *out_keys = NULL;
   int out_count = 0;
   int r = userlist_clnt_api_key_request(ul_conn, ULS_GET_API_KEY, 1, &in_api_key, &out_count, &out_keys, &cnts_info);
+  /* A notification received during the RPC may have cleared the cache. */
+  cti = tc_find(&main_id_cache.t, phr->token, key_contest_id);
   if (r == -ULS_ERR_DISCONNECT) {
-    if (cti && cti->used && cti->cmd == ULS_GET_API_KEY
+    if (!ejudge_config->totp_key_dir && !ejudge_config->require_admin_totp
+        && cti && cti->used && cti->cmd == ULS_GET_API_KEY
         //&& !ej_ip_cmp(&phr->ip, &cti->origin_ip)
         //&& phr->ssl_flag == cti->ssl_flag
         && (cti->expiry_time <= 0 || current_time < cti->expiry_time)
@@ -12893,7 +13021,8 @@ priv_check_cached_key(struct http_request_info *phr)
     }
     xfree(out_keys);
 
-    if (cti && cti->used) {
+    if (!ejudge_config->totp_key_dir && !ejudge_config->require_admin_totp
+        && cti && cti->used) {
       struct cached_token_info del_item;
       if (tc_remove(&main_id_cache.t, phr->token, key_contest_id, &del_item)) {
         xfree(del_item.login);
@@ -12951,6 +13080,7 @@ priv_check_cached_session(struct http_request_info *phr)
 
   rdtscll(tsc_start);
 
+  ns_drain_auth_notifications(phr);
   time_t current_time = time(NULL);
   struct new_session_info *nsi = nsc_find(&main_id_cache.s, phr->session_id, phr->client_key);
   while (nsi) {
@@ -12985,7 +13115,9 @@ priv_check_cached_session(struct http_request_info *phr)
 
   // cache entry is stale or nonexistant
   if (ns_open_ul_connection(phr->fw_state) < 0) {
-    if (nsi && nsi->cmd == ULS_PRIV_GET_COOKIE
+    nsi = nsc_find(&main_id_cache.s, phr->session_id, phr->client_key);
+    if (!ejudge_config->totp_key_dir && !ejudge_config->require_admin_totp
+        && nsi && nsi->cmd == ULS_PRIV_GET_COOKIE
         && current_time < nsi->expire_time
         //&& nsi->ssl_flag == phr->ssl_flag
         //&& !ej_ip_cmp(&phr->ip, &nsi->origin_ip)
@@ -13009,9 +13141,12 @@ priv_check_cached_session(struct http_request_info *phr)
         phr->session_id,
         phr->client_key,
         &result);
+  /* A notification received during the RPC may have cleared the cache. */
+  nsi = nsc_find(&main_id_cache.s, phr->session_id, phr->client_key);
 
   if (r == -ULS_ERR_DISCONNECT) {
-    if (nsi && nsi->cmd == ULS_PRIV_GET_COOKIE
+    if (!ejudge_config->totp_key_dir && !ejudge_config->require_admin_totp
+        && nsi && nsi->cmd == ULS_PRIV_GET_COOKIE
         && current_time < nsi->expire_time
         //&& nsi->ssl_flag == phr->ssl_flag
         //&& !ej_ip_cmp(&phr->ip, &nsi->origin_ip)
@@ -13431,6 +13566,7 @@ unprivileged_page_login_page(FILE *fout, struct http_request_info *phr)
 static void
 unprivileged_page_login(FILE *fout, struct http_request_info *phr)
 {
+  if (ns_totp_finish_page(fout, phr, 0)) return;
   const unsigned char *login = 0;
   const unsigned char *password = 0;
   const unsigned char *prob_name = 0;
@@ -13486,7 +13622,10 @@ unprivileged_page_login(FILE *fout, struct http_request_info *phr)
     return error_page(fout, phr, 0, NEW_SRV_ERR_USERLIST_SERVER_DOWN);
   }
 
-  if ((r = userlist_clnt_login(ul_conn, ULS_TEAM_CHECK_USER,
+  if (ejudge_config->totp_key_dir || ejudge_config->require_admin_totp) {
+    if (ns_totp_password_login(fout, phr, ULS_TEAM_CHECK_USER, login, password, &r)) return;
+  } else {
+    r = userlist_clnt_login(ul_conn, ULS_TEAM_CHECK_USER,
                                &phr->ip,
                                0 /* cookie */,
                                phr->client_key,
@@ -13503,7 +13642,9 @@ unprivileged_page_login(FILE *fout, struct http_request_info *phr)
                                NULL /* expire */,
                                &phr->priv_level,
                                &phr->reg_status,
-                               &phr->reg_flags)) < 0) {
+                               &phr->reg_flags);
+  }
+  if (r < 0) {
     switch (-r) {
     case ULS_ERR_INVALID_LOGIN:
     case ULS_ERR_INVALID_PASSWORD:
@@ -13635,7 +13776,7 @@ unpriv_change_password(FILE *fout,
     error_page(fout, phr, 0, NEW_SRV_ERR_USERLIST_SERVER_DOWN);
     goto cleanup;
   }
-  r = userlist_clnt_set_passwd(ul_conn, cmd, phr->user_id, phr->contest_id, 0, p0, p1, NULL);
+  r = ns_totp_set_passwd(phr, cmd, p0, p1);
   if (r < 0) {
     fprintf(phr->log_f, "%s\n", userlist_strerror(-r));
     error_page(fout, phr, 0, NEW_SRV_ERR_PWD_UPDATE_FAILED);
@@ -14231,6 +14372,8 @@ ns_submit_run(
   } else {
     user_id = phr->user_id;
   }
+  if (!admin_mode && serve_user_submit_blocked(cs, user_id, prob_id) != 0)
+    FAIL(NEW_SRV_ERR_PERMISSION_DENIED);
   if (enable_status > 0) {
     if (hr_cgi_param_int(phr, "status", &status) < 0 || status < 0)
       FAIL(NEW_SRV_ERR_INV_STATUS);
@@ -14770,7 +14913,7 @@ unpriv_submit_run(
     FAIL2(NEW_SRV_ERR_INV_PROB_ID);
   }
 
-  if (prob->disable_user_submit > 0) {
+  if (prob->disable_user_submit > 0 || serve_user_submit_blocked(cs, phr->user_id, prob_id) != 0) {
     FAIL2(NEW_SRV_ERR_PERMISSION_DENIED);
   }
 
@@ -17412,7 +17555,7 @@ ns_unparse_statement(
 
   if (bb && *bb && !cnts->exam_mode) fprintf(fout, "%s", bb);
 
-  pp = problem_xml_find_statement(px, 0);
+  pp = problem_xml_find_statement(px, l10n_get_locale_language(phr->locale_id));
   if (pp->title) {
     fprintf(fout, "<h3>");
     problem_xml_unparse_node(fout, pp->title, vars, vals, flags);
@@ -17459,6 +17602,7 @@ ns_unparse_statement(
     */
     for (p = px->examples->first_down; p; p = p->right) {
       if (p->tag != PROB_T_EXAMPLE) continue;
+      fprintf(fout, "<div class=\"ej-sample-pair\">");
       //fprintf(fout, "<tr><td class=\"b1\" valign=\"top\"><pre>");
       for (q = p->first_down; q && q->tag != PROB_T_INPUT; q = q->right);
       if (q && q->tag == PROB_T_INPUT) {
@@ -17468,7 +17612,7 @@ ns_unparse_statement(
         } else if (prob->input_file && prob->input_file[0]) {
           fprintf(fout, "%s <tt>%s</tt>", _("Input in"), prob->input_file);
         }
-        fprintf(fout, "</h4>\n<pre>");
+        fprintf(fout, "</h4>\n<pre class=\"ej-sample-data\" data-side=\"input\">");
         problem_xml_unparse_node(fout, q, 0, 0, NULL);
         fprintf(fout, "</pre>\n");
       }
@@ -17481,11 +17625,12 @@ ns_unparse_statement(
         } else if (prob->output_file && prob->output_file[0]) {
           fprintf(fout, "%s <tt>%s</tt>", _("Output in"), prob->output_file);
         }
-        fprintf(fout, "</h4>\n<pre>");
+        fprintf(fout, "</h4>\n<pre class=\"ej-sample-data\" data-side=\"output\">");
         problem_xml_unparse_node(fout, q, 0, 0, NULL);
         fprintf(fout, "</pre>\n");
       }
       //fprintf(fout, "</pre></td></tr>");
+      fprintf(fout, "</div>");
     }
     /*
     fprintf(fout, "</table>");
@@ -17565,6 +17710,7 @@ ns_unparse_answers(
     sprintf(cl, " class=\"%s\"", class_name);
   }
 
+  if (!lang) lang = l10n_get_locale_language(phr->locale_id);
   l = problem_xml_find_language(lang, px->tr_num, px->tr_names);
   for (i = 0; i < px->ans_num; i++) {
     if (is_radio) {
@@ -17639,12 +17785,38 @@ unpriv_logout(FILE *fout,
   }
 }
 
-void
-do_json_user_state(
+static void
+do_json_user_notifications(
         FILE *fout,
         const serve_state_t cs,
         int user_id,
-        int need_reload_check)
+        time_t start_time,
+        int cursor)
+{
+  int total = clar_get_total(cs->clarlog_state);
+  int messages = 0, announcements = 0;
+  if (cursor < 0 || cursor > total || cs->global->disable_clars > 0) cursor = total;
+  int end = total - cursor > 128 ? cursor + 128 : total;
+  for (; cursor < end; ++cursor) {
+    struct clar_entry_v2 clar;
+    if (clar_get_record(cs->clarlog_state, cursor, &clar) < 0 || clar.id < 0) continue;
+    /* Match the visibility of new_write_user_clars, without message text. */
+    if (clar.from != 0 || (clar.to > 0 && clar.to != user_id)
+        || (start_time <= 0 && clar.hide_flag)) continue;
+    if (clar.to > 0) ++messages;
+    else ++announcements;
+  }
+  fprintf(fout, ", \"notifications\": {\"cursor\": %d, \"messages\": %d, \"announcements\": %d}",
+          cursor, messages, announcements);
+}
+
+static void
+do_json_user_state_internal(
+        FILE *fout,
+        const serve_state_t cs,
+        int user_id,
+        int need_reload_check,
+        int notification_cursor)
 {
   const struct section_global_data *global = cs->global;
   struct tm *ptm;
@@ -17690,7 +17862,15 @@ do_json_user_state(
       fprintf(fout, ", \"z\": 1");
     }
   }
+  if (notification_cursor >= -1 && global->disable_auto_refresh <= 0)
+    do_json_user_notifications(fout, cs, user_id, start_time, notification_cursor);
   fprintf(fout, " }");
+}
+
+void
+do_json_user_state(FILE *fout, const serve_state_t cs, int user_id, int need_reload_check)
+{
+  do_json_user_state_internal(fout, cs, user_id, need_reload_check, -2);
 }
 
 static void
@@ -17709,7 +17889,11 @@ unpriv_json_user_state(
     "Content-type: text/plain; charset=" EJUDGE_CHARSET "\n"
     "Cache-Control: no-cache\n\n";
   fwrite_unlocked(reply_header, 1, sizeof(reply_header) - 1, fout);
-  do_json_user_state(fout, cs, phr->user_id, need_reload_check);
+  int notify = 0, cursor = -1;
+  if (hr_cgi_param_int_opt(phr, "notify", &notify, 0) < 0 || notify != 1
+      || hr_cgi_param_int_opt(phr, "clar_cursor", &cursor, -1) < 0 || cursor < -1
+      || cs->clients_suspended) cursor = -2;
+  do_json_user_state_internal(fout, cs, phr->user_id, need_reload_check, cursor);
   phr->disable_log = 1;
 }
 
@@ -17749,6 +17933,8 @@ unpriv_xml_update_answer(
       || !(prob = cs->probs[prob_id]))
     FAIL(NEW_SRV_ERR_INV_PROB_ID);
   if (prob->type != PROB_TYPE_SELECT_ONE)
+    FAIL(NEW_SRV_ERR_PERMISSION_DENIED);
+  if (serve_user_submit_blocked(cs, phr->user_id, prob_id) != 0)
     FAIL(NEW_SRV_ERR_PERMISSION_DENIED);
   if (!hr_cgi_param_bin(phr, "file", &run_text, &run_size))
     FAIL(NEW_SRV_ERR_ANSWER_UNSPECIFIED);
@@ -17918,7 +18104,7 @@ unpriv_get_file(
   int retval = 0, prob_id, n, variant = 0, mime_type = 0;
   const unsigned char *s = 0;
   time_t user_deadline = 0, start_time, stop_time;
-  path_t fname, fpath, sfx;
+  path_t fname, fpath, sfx, attachment;
   char *file_bytes = 0;
   size_t file_size = 0;
   const unsigned char *content_type = 0;
@@ -17998,7 +18184,17 @@ unpriv_get_file(
       FAIL(NEW_SRV_ERR_VARIANT_UNASSIGNED);
 
   if (phr->rest_count > 4) {
-    s = phr->rest_args[4];
+    int first = 4;
+    if (prob->variant_num > 0 && phr->rest_count > 5) {
+      char *end = NULL;
+      errno = 0;
+      long requested_variant = strtol(phr->rest_args[4], &end, 10);
+      if (errno || *end || end == (char *) phr->rest_args[4] || requested_variant != variant)
+        FAIL(NEW_SRV_ERR_INV_VARIANT);
+      first = 5;
+    }
+    s = get_attachment_rest_path(phr, first, attachment, sizeof(attachment));
+    if (!s) FAIL(NEW_SRV_ERR_INV_FILE_NAME);
   } else {
     if (hr_cgi_param(phr, "file", &s) <= 0 || strchr(s, '/'))
       FAIL(NEW_SRV_ERR_INV_FILE_NAME);
@@ -18018,12 +18214,13 @@ unpriv_get_file(
   }
   mime_type = mime_type_parse_suffix(sfx);
   content_type = mime_type_get_type(mime_type);
+  if (!strcasecmp(sfx, ".css")) content_type = "text/css";
 
   if (generic_read_file(&file_bytes, 0, &file_size, 0, 0, fpath, "") < 0)
     FAIL(NEW_SRV_ERR_INV_FILE_NAME);
 
   fprintf(fout, "Content-type: %s\n", content_type);
-  if (mime_type != MIME_TYPE_TEXT_HTML) {
+  if (mime_type != MIME_TYPE_TEXT_HTML && strcasecmp(sfx, ".css")) {
     fprintf(fout, "Content-Disposition: attachment; filename=\"%s\"\n", s);
   }
   fprintf(fout, "\n");
@@ -19765,6 +19962,87 @@ done:;
 #undef ERR
 }
 
+static int
+format_team_name(unsigned char *out, size_t size, const unsigned char * const fields[4])
+{
+  const unsigned char *begin[4];
+  size_t lengths[4];
+  size_t total = 0;
+  int count = 0;
+  for (int i = 0; i < 4; ++i) {
+    begin[i] = fields[i] ? fields[i] : (const unsigned char *) "";
+    while (*begin[i] && isspace(*begin[i])) ++begin[i];
+    lengths[i] = strlen(begin[i]);
+    while (lengths[i] > 0 && isspace(begin[i][lengths[i] - 1])) --lengths[i];
+    if (lengths[i] > 128 || (i == 0 && !lengths[i])) return -1;
+    for (size_t j = 0; j < lengths[i]; ++j)
+      if (begin[i][j] < 32 || begin[i][j] == 127) return -1;
+    total += lengths[i];
+    if (i > 0 && lengths[i]) ++count;
+  }
+  if (count) total += 2 + 2 * (count - 1);
+  if (total >= size || total > 512) return -1;
+  unsigned char *p = out;
+  memcpy(p, begin[0], lengths[0]); p += lengths[0];
+  if (count) {
+    *p++ = '(';
+    int added = 0;
+    for (int i = 1; i < 4; ++i) {
+      if (!lengths[i]) continue;
+      if (added++) { *p++ = ','; *p++ = ' '; }
+      memcpy(p, begin[i], lengths[i]); p += lengths[i];
+    }
+    *p++ = ')';
+  }
+  *p = 0;
+  return 0;
+}
+
+static void
+unpriv_team_name_setup_save(
+        FILE *fout,
+        struct http_request_info *phr,
+        const struct contest_desc *cnts,
+        struct contest_extra *extra)
+{
+  static const unsigned char * const names[] = { "team_name", "surname1", "surname2", "surname3" };
+  const unsigned char *fields[4] = { 0 };
+  unsigned char name[513];
+  const unsigned char *method = hr_getenv(phr, "REQUEST_METHOD");
+  if (!method || strcmp(method, "POST")
+      || !totp_check_origin(phr->ssl_flag, method, hr_getenv(phr, "HTTP_HOST"),
+                            hr_getenv(phr, "HTTP_ORIGIN"), hr_getenv(phr, "HTTP_SEC_FETCH_SITE"))) {
+    error_page(fout, phr, 0, NEW_SRV_ERR_PERMISSION_DENIED);
+    return;
+  }
+  for (int i = 0; i < 4; ++i) {
+    if (hr_cgi_param(phr, names[i], &fields[i]) < 0) goto invalid;
+  }
+  if (format_team_name(name, sizeof(name), fields) < 0) goto invalid;
+  if (ns_open_ul_connection(phr->fw_state) < 0) {
+    error_page(fout, phr, 0, NEW_SRV_ERR_USERLIST_SERVER_DOWN);
+    return;
+  }
+  if (userlist_clnt_edit_field(ul_conn, ULS_EDIT_FIELD, phr->user_id, cnts->id, 0,
+                              USERLIST_NC_NAME, name) < 0) {
+    error_page(fout, phr, 0, NEW_SRV_ERR_DATABASE_FAILED);
+    return;
+  }
+  teamdb_set_update_flag(extra->serve_state->teamdb_state);
+  idc_invalidate(&main_id_cache, phr->user_id);
+  nsf_invalidate_client_auth(phr->fw_state, phr->user_id);
+  if (serve_complete_team_name_setup(extra->serve_state, phr->user_id) < 0) {
+    error_page(fout, phr, 0, NEW_SRV_ERR_OPERATION_FAILED);
+    return;
+  }
+  info("audit:team-name-setup:%d:%d", phr->user_id, cnts->id);
+  ns_refresh_page(fout, phr, NEW_SRV_ACTION_MAIN_PAGE, "");
+  return;
+
+invalid:
+  unpriv_external_action(fout, phr);
+}
+
 static action_handler_t user_actions_table[NEW_SRV_ACTION_LAST] =
 {
   [NEW_SRV_ACTION_CHANGE_LANGUAGE] = unpriv_change_language,
@@ -19810,6 +20088,7 @@ static action_handler_t user_actions_table[NEW_SRV_ACTION_LAST] =
 
 static const unsigned char * const external_unpriv_action_names[NEW_SRV_ACTION_LAST] =
 {
+  [NEW_SRV_ACTION_TEAM_NAME_SETUP_PAGE] = "unpriv_team_name_setup_page",
   [NEW_SRV_ACTION_LOGIN_PAGE] = "unpriv_login_page",
   [NEW_SRV_ACTION_VIEW_CLAR] = "unpriv_clar_page",
   [NEW_SRV_ACTION_STANDINGS] = "unpriv_standings_page",
@@ -19830,6 +20109,7 @@ static const unsigned char * const external_unpriv_action_names[NEW_SRV_ACTION_L
 
 static int external_unpriv_action_aliases[NEW_SRV_ACTION_LAST] =
 {
+  [NEW_SRV_ACTION_TEAM_NAME_SETUP_SAVE] = NEW_SRV_ACTION_TEAM_NAME_SETUP_PAGE,
   [NEW_SRV_ACTION_VIEW_STARTSTOP] = NEW_SRV_ACTION_MAIN_PAGE,
   [NEW_SRV_ACTION_VIEW_PROBLEM_SUMMARY] = NEW_SRV_ACTION_MAIN_PAGE,
   [NEW_SRV_ACTION_VIEW_PROBLEM_STATEMENTS] = NEW_SRV_ACTION_MAIN_PAGE,
@@ -19987,6 +20267,7 @@ do_unpriv_login_json(FILE *fout, struct http_request_info *phr, struct UnprivLog
   }
 
   if (phr->client_state->ops->get_client_auth) {
+    ns_drain_auth_notifications(phr);
     auth = phr->client_state->ops->get_client_auth(phr->client_state);
   }
   if (auth && auth->user_id > 0) {
@@ -20323,6 +20604,7 @@ unpriv_session_info_json(FILE *fout, struct http_request_info *phr)
   int res = 0;
 
   if (phr && phr->client_state && phr->client_state->ops && phr->client_state->ops->get_client_auth) {
+    ns_drain_auth_notifications(phr);
     auth = phr->client_state->ops->get_client_auth(phr->client_state);
   }
   if (!auth) {
@@ -20556,10 +20838,11 @@ unpriv_gitlab_webhook(
     goto done;
   }
   // FIXME: check limitations for submit
-  if (prob->enable_vcs <= 0) {
+  if (prob->enable_vcs <= 0 || serve_user_submit_blocked(cs, ue->user_id, ue->prob_id) != 0) {
     err("%s: problem does not allow gitlab", __FUNCTION__);
     goto done;
   }
+  if (serve_team_name_setup_required(cs, phr->cnts, ue->user_id) != 0) goto done;
   if (prob->post_pull_cmd) {
     post_pull_cmd = prob->post_pull_cmd;
   }
@@ -20946,6 +21229,7 @@ unpriv_check_cached_key(struct http_request_info *phr)
 
   rdtscll(tsc_start);
 
+  ns_drain_auth_notifications(phr);
   time_t current_time = time(NULL);
   struct cached_token_info *cti = tc_find(&main_id_cache.t, phr->token, key_contest_id);
   while (1) {
@@ -20980,7 +21264,9 @@ unpriv_check_cached_key(struct http_request_info *phr)
   }
 
   if (ns_open_ul_connection(phr->fw_state) < 0) {
-    if (cti && cti->used && cti->cmd == ULS_GET_API_KEY
+    cti = tc_find(&main_id_cache.t, phr->token, key_contest_id);
+    if (!ejudge_config->totp_key_dir && !ejudge_config->require_admin_totp
+        && cti && cti->used && cti->cmd == ULS_GET_API_KEY
         //&& !ej_ip_cmp(&phr->ip, &cti->origin_ip)
         //&& phr->ssl_flag == cti->ssl_flag
         && (cti->expiry_time <= 0 || current_time < cti->expiry_time)
@@ -21003,8 +21289,11 @@ unpriv_check_cached_key(struct http_request_info *phr)
   struct userlist_api_key *out_keys = NULL;
   int out_count = 0;
   int r = userlist_clnt_api_key_request(ul_conn, ULS_GET_API_KEY, 1, &in_api_key, &out_count, &out_keys, &cnts_info);
+  /* A notification received during the RPC may have cleared the cache. */
+  cti = tc_find(&main_id_cache.t, phr->token, key_contest_id);
   if (r == -ULS_ERR_DISCONNECT) {
-    if (cti && cti->used && cti->cmd == ULS_GET_API_KEY
+    if (!ejudge_config->totp_key_dir && !ejudge_config->require_admin_totp
+        && cti && cti->used && cti->cmd == ULS_GET_API_KEY
         //&& !ej_ip_cmp(&phr->ip, &cti->origin_ip)
         //&& phr->ssl_flag == cti->ssl_flag
         && (cti->expiry_time <= 0 || current_time < cti->expiry_time)
@@ -21045,7 +21334,8 @@ unpriv_check_cached_key(struct http_request_info *phr)
     }
     xfree(out_keys);
 
-    if (cti && cti->used) {
+    if (!ejudge_config->totp_key_dir && !ejudge_config->require_admin_totp
+        && cti && cti->used) {
       struct cached_token_info del_item;
       if (tc_remove(&main_id_cache.t, phr->token, key_contest_id, &del_item)) {
         xfree(del_item.login);
@@ -21107,6 +21397,7 @@ unpriv_check_cached_session(struct http_request_info *phr)
 
   rdtscll(tsc_start);
 
+  ns_drain_auth_notifications(phr);
   time_t current_time = time(NULL);
   struct new_session_info *nsi = nsc_find(&main_id_cache.s, phr->session_id, phr->client_key);
   while (nsi) {
@@ -21141,7 +21432,9 @@ unpriv_check_cached_session(struct http_request_info *phr)
 
   // cache entry is stale or nonexistant
   if (ns_open_ul_connection(phr->fw_state) < 0) {
-    if (nsi && nsi->cmd == ULS_TEAM_GET_COOKIE
+    nsi = nsc_find(&main_id_cache.s, phr->session_id, phr->client_key);
+    if (!ejudge_config->totp_key_dir && !ejudge_config->require_admin_totp
+        && nsi && nsi->cmd == ULS_TEAM_GET_COOKIE
         && current_time < nsi->expire_time
         //&& nsi->ssl_flag == phr->ssl_flag
         //&& !ej_ip_cmp(&phr->ip, &nsi->origin_ip)
@@ -21164,9 +21457,12 @@ unpriv_check_cached_session(struct http_request_info *phr)
         phr->session_id,
         phr->client_key,
         &result);
+  /* A notification received during the RPC may have cleared the cache. */
+  nsi = nsc_find(&main_id_cache.s, phr->session_id, phr->client_key);
 
   if (r == -ULS_ERR_DISCONNECT) {
-    if (nsi && nsi->cmd == ULS_TEAM_GET_COOKIE
+    if (!ejudge_config->totp_key_dir && !ejudge_config->require_admin_totp
+        && nsi && nsi->cmd == ULS_TEAM_GET_COOKIE
         && current_time < nsi->expire_time
         //&& nsi->ssl_flag == phr->ssl_flag
         //&& !ej_ip_cmp(&phr->ip, &nsi->origin_ip)
@@ -21332,6 +21628,7 @@ unprivileged_entry_point(
 
   const struct client_auth *auth = NULL;
   if (phr->client_state->ops->get_client_auth) {
+    ns_drain_auth_notifications(phr);
     auth = phr->client_state->ops->get_client_auth(phr->client_state);
   }
   if (auth) {
@@ -21517,9 +21814,46 @@ unprivileged_entry_point(
     return error_page(fout, phr, 0, NEW_SRV_ERR_DISQUALIFIED);
 
   /* FIXME: redirect just logged in user to an appropriate page */
+  if (phr->action != NEW_SRV_ACTION_LOGOUT && phr->action != NEW_SRV_ACTION_CHANGE_PASSWORD
+      && phr->action != NEW_SRV_ACTION_CHANGE_LANGUAGE
+      && !(cnts->force_password_change && !cnts->disable_password_change
+           && phr->passwd_method == USERLIST_PWD_PLAIN)) {
+    int setup_required = serve_team_name_setup_required(cs, cnts, phr->user_id);
+    if (setup_required < 0) {
+      error_page(fout, phr, 0, NEW_SRV_ERR_OPERATION_FAILED);
+      goto cleanup;
+    }
+    if (setup_required > 0) {
+      if (phr->action == NEW_SRV_ACTION_TEAM_NAME_SETUP_SAVE) {
+        unpriv_team_name_setup_save(fout, phr, cnts, extra);
+      } else if (phr->json_reply || phr->token_mode || phr->plain_text) {
+        error_page(fout, phr, 0, NEW_SRV_ERR_REGISTRATION_INCOMPLETE);
+      } else {
+        phr->action = NEW_SRV_ACTION_TEAM_NAME_SETUP_PAGE;
+        unpriv_external_action(fout, phr);
+      }
+      goto cleanup;
+    }
+  }
+  if (phr->action == NEW_SRV_ACTION_TEAM_NAME_SETUP_PAGE || phr->action == NEW_SRV_ACTION_TEAM_NAME_SETUP_SAVE) {
+    ns_refresh_page(fout, phr, NEW_SRV_ACTION_MAIN_PAGE, "");
+    goto cleanup;
+  }
   if (hr_cgi_param(phr, "lt", &s) > 0) {
     // contest is not started: no nothing
     // contest finished, not olympiad, standings enabled -> standings
+  }
+
+  if (phr->action == NEW_SRV_ACTION_VIEW_SETTINGS) {
+    const unsigned char *totp_enroll = NULL;
+    if (hr_cgi_param(phr, "totp_enroll", &totp_enroll) != 0) {
+      if (!totp_enroll || strcmp((const char *) totp_enroll, "1")) {
+        error_page(fout, phr, 0, NEW_SRV_ERR_INV_PARAM);
+      } else {
+        ns_totp_enroll_page(fout, phr);
+      }
+      goto cleanup;
+    }
   }
 
   if (cnts->force_password_change > 0 && !cnts->disable_password_change && phr->passwd_method == USERLIST_PWD_PLAIN

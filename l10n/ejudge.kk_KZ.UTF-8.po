@@ -5131,3 +5131,217 @@ msgstr ""
 
 msgid "write error to server"
 msgstr ""
+
+#: csp/contests/unpriv_header.csp
+msgid "Save drafts in this tab until logout"
+msgstr "Шығуға дейін осы қойындыда нобайларды сақтау"
+
+#: csp/contests/unpriv_header.csp
+msgid "Draft saved locally"
+msgstr "Нобай жергілікті сақталды"
+
+#: csp/contests/unpriv_header.csp
+msgid "Local drafts are disabled and removed"
+msgstr "Жергілікті нобайлар өшірілді және жойылды"
+
+#: csp/contests/unpriv_header.csp
+msgid "Cannot save drafts in this browser"
+msgstr "Бұл браузерде нобайларды сақтау мүмкін емес"
+
+#: csp/contests/unpriv_main_settings.csp
+msgid "Keyboard shortcuts"
+msgstr "Пернелер тіркесімдері"
+
+#: csp/contests/unpriv_main_settings.csp
+msgid "Enable navigation shortcuts in this browser"
+msgstr "Осы браузерде навигация пернелерін қосу"
+
+#: csp/contests/unpriv_main_settings.csp
+msgid "Alt+Shift+1: information; Alt+Shift+2: problem summary; Alt+Shift+3: submissions."
+msgstr "Alt+Shift+1: ақпарат; Alt+Shift+2: есептер тізімі; Alt+Shift+3: жіберілімдер."
+
+#: csp/contests/unpriv_main_settings.csp csp/contests/reg_main_settings.csp csp/contests/priv_main_page.csp
+msgid "Authenticator code"
+msgstr "Аутентификатор коды"
+
+#: csp/contests/unpriv_main_settings.csp csp/contests/reg_main_settings.csp csp/contests/priv_main_page.csp
+msgid "Use a fresh code; a code already used to sign in cannot be reused."
+msgstr "Жаңа кодты енгізіңіз: жүйеге кіру үшін қолданылған кодты қайта пайдалануға болмайды."
+
+#: lib/new_server_totp.inc.c
+msgid "Main"
+msgstr "Басты бет"
+
+msgid "Antiplagiarism (JPlag)"
+msgstr "Антиплагиат (JPlag)"
+
+msgid "Analysis history"
+msgstr "Тексерулер тарихы"
+
+msgid "Analysis"
+msgstr "Тексеру"
+
+msgid "Best submissions use Ejudge judging rules before the language and run-ID filters. VCS submissions are not analyzed."
+msgstr "Үздік жіберілімдер тіл мен нөмір сүзгілеріне дейін Ejudge ережелерімен таңдалады. VCS жіберілімдері талданбайды."
+
+msgid "Best submissions"
+msgstr "Үздік жіберілімдер"
+
+msgid "Common template (optional source file)"
+msgstr "Ортақ үлгі (міндетті емес бастапқы код файлы)"
+
+msgid "Delete this analysis and its files"
+msgstr "Осы тексеру мен оның файлдарын жою"
+
+msgid "Second run"
+msgstr "Екінші жіберілім"
+
+msgid "Include hidden submissions"
+msgstr "Жасырын жіберілімдерді қосу"
+
+msgid "JPlag is not configured. Existing contest functionality remains available."
+msgstr "JPlag бапталмаған. Жарыстың қолданыстағы мүмкіндіктері қолжетімді."
+
+msgid "Not analyzed: fewer than two submissions."
+msgstr "Талданбайды: жіберілімдер саны екіден аз."
+
+msgid "Open contest"
+msgstr "Жарысты ашу"
+
+msgid "Open report"
+msgstr "Есепті ашу"
+
+msgid "Reviewed pairs"
+msgstr "Қаралған жұптар"
+
+msgid "Reviewed"
+msgstr "Қаралды"
+
+msgid "Run IDs"
+msgstr "Жіберілім нөмірлері"
+
+msgid "Run analysis"
+msgstr "Тексеруді бастау"
+
+msgid "Similarity alone does not establish plagiarism. Jury decisions remain manual."
+msgstr "Ұқсастық пайызы плагиатты өздігінен дәлелдемейді. Шешімді қазылар алқасы қабылдайды."
+
+msgid "Similarity threshold"
+msgstr "Ұқсастық шегі"
+
+msgid "optional, separated by spaces or commas"
+msgstr "міндетті емес, бос орынмен немесе үтірмен бөлінеді"
+
+msgid "Preparing analysis"
+msgstr "Тексеруді дайындау"
+
+msgid "Analysis queued"
+msgstr "Кезекте"
+
+msgid "Analysis running"
+msgstr "Тексеру орындалуда"
+
+msgid "Analysis finished"
+msgstr "Тексеру аяқталды"
+
+msgid "Analysis failed"
+msgstr "Тексеру қатесі"
+
+msgid "Analysis interrupted"
+msgstr "Тексеру үзілді"
+
+msgid "Browser notifications"
+msgstr "Браузер хабарландырулары"
+
+msgid "Notify about completed testing, jury replies and announcements while this tab is in the background"
+msgstr "Қойынды фонда болғанда тексерудің аяқталуы, қазылар жауаптары мен хабарландырулар туралы хабарлау"
+
+msgid "Uses the existing status refresh interval. Notifications do not contain source code or message text."
+msgstr "Қолданыстағы жаңарту аралығы пайдаланылады. Хабарландыруларда бастапқы код немесе хабар мәтіні болмайды."
+
+msgid "A new jury reply is available. Open messages to read it."
+msgstr "Қазылар алқасынан жаңа жауап келді. Оқу үшін хабарларды ашыңыз."
+
+msgid "A new announcement is available. Open messages to read it."
+msgstr "Жаңа хабарландыру жарияланды. Оқу үшін хабарларды ашыңыз."
+
+msgid "Browser notifications are unavailable. Use the existing status and messages pages."
+msgstr "Браузер хабарландырулары қолжетімсіз. Күй мен хабарлар беттерін пайдаланыңыз."
+
+msgid "Notification permission was not granted."
+msgstr "Хабарландыруларға рұқсат берілмеді."
+
+msgid "Compare own submissions"
+msgstr "Өз жіберілімдерін салыстыру"
+
+msgid "Cannot compare these sources. Check run IDs and source access."
+msgstr "Бастапқы кодтарды салыстыру мүмкін болмады. Жіберілім нөмірлері мен кодқа қолжетімділікті тексеріңіз."
+
+msgid "Sources are too large or too different for automatic alignment. Use the original source pages."
+msgstr "Кодтар автоматты сәйкестендіру үшін тым үлкен немесе тым әртүрлі. Бастапқы код беттерін ашыңыз."
+
+msgid "Loading sources..."
+msgstr "Бастапқы кодтар жүктелуде..."
+
+msgid "Source comparison requires JavaScript. The original source view remains available."
+msgstr "Салыстыру үшін JavaScript қажет. Бастапқы кодты әдеттегідей қарау қолжетімді."
+
+msgid "Close comparison"
+msgstr "Салыстыруды жабу"
+
+msgid "Antiplagiat"
+msgstr "Antiplagiat"
+
+msgid "New analysis"
+msgstr "Жаңа тексеру"
+
+msgid "Copied"
+msgstr "Көшірілді"
+
+msgid "Copy failed"
+msgstr "Көшіру мүмкін болмады"
+
+msgid "Save drafts locally until logout"
+msgstr "Тіркелгіден шыққанша нобайларды жергілікті сақтау"
+
+msgid "Keep drafts after closing the browser (personal devices only)"
+msgstr "Браузер жабылғаннан кейін сақтау (тек жеке құрылғыда)"
+
+msgid "Use this code for a test run"
+msgstr "Бұл кодты өз тестінде іске қосу"
+
+msgid "Use this code in the submission form"
+msgstr "Бұл кодты жіберу пішініне көшіру"
+
+msgid "Replace the code or selected file in the other form?"
+msgstr "Басқа пішіндегі кодты немесе таңдалған файлды ауыстыру керек пе?"
+
+msgid "Submission access by problem"
+msgstr "Есептерге шешім жіберу"
+
+msgid "Block submissions"
+msgstr "Шешім жіберуді бұғаттау"
+
+msgid "Unblock submissions"
+msgstr "Шешім жіберуді бұғаттан шығару"
+
+msgid "Submissions for this problem are blocked."
+msgstr "Бұл есепке шешім жіберу бұғатталған."
+
+msgid "Team registration"
+msgstr "Команданы тіркеу"
+
+msgid "Surname 1"
+msgstr "1-қатысушының тегі"
+
+msgid "Surname 2"
+msgstr "2-қатысушының тегі"
+
+msgid "Surname 3"
+msgstr "3-қатысушының тегі"
+
+msgid "Leave a surname empty if there is no participant."
+msgstr "Қатысушы болмаса, тегін бос қалдырыңыз."
+
+msgid "Enter a team name and check the surnames."
+msgstr "Команда атауын енгізіп, қатысушылардың тегін тексеріңіз."

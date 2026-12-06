@@ -3,7 +3,8 @@
 #ifndef __T3M_DIR_LISTENER_H__
 #define __T3M_DIR_LISTENER_H__
 
-/* Copyright (C) 2010 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 2010-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify

@@ -5131,3 +5131,217 @@ msgstr ""
 
 msgid "write error to server"
 msgstr ""
+
+#: csp/contests/unpriv_header.csp
+msgid "Save drafts in this tab until logout"
+msgstr "Зберігати чернетки у цій вкладці до виходу"
+
+#: csp/contests/unpriv_header.csp
+msgid "Draft saved locally"
+msgstr "Чернетку збережено локально"
+
+#: csp/contests/unpriv_header.csp
+msgid "Local drafts are disabled and removed"
+msgstr "Локальні чернетки вимкнено та видалено"
+
+#: csp/contests/unpriv_header.csp
+msgid "Cannot save drafts in this browser"
+msgstr "Не вдалося зберегти чернетки у цьому браузері"
+
+#: csp/contests/unpriv_main_settings.csp
+msgid "Keyboard shortcuts"
+msgstr "Гарячі клавіші"
+
+#: csp/contests/unpriv_main_settings.csp
+msgid "Enable navigation shortcuts in this browser"
+msgstr "Увімкнути гарячі клавіші навігації у цьому браузері"
+
+#: csp/contests/unpriv_main_settings.csp
+msgid "Alt+Shift+1: information; Alt+Shift+2: problem summary; Alt+Shift+3: submissions."
+msgstr "Alt+Shift+1: інформація; Alt+Shift+2: перелік задач; Alt+Shift+3: посилки."
+
+#: csp/contests/unpriv_main_settings.csp csp/contests/reg_main_settings.csp csp/contests/priv_main_page.csp
+msgid "Authenticator code"
+msgstr "Код автентифікатора"
+
+#: csp/contests/unpriv_main_settings.csp csp/contests/reg_main_settings.csp csp/contests/priv_main_page.csp
+msgid "Use a fresh code; a code already used to sign in cannot be reused."
+msgstr "Введіть новий код: уже використаний для входу код не можна використати повторно."
+
+#: lib/new_server_totp.inc.c
+msgid "Main"
+msgstr "Головна"
+
+msgid "Antiplagiarism (JPlag)"
+msgstr "Антиплагіат (JPlag)"
+
+msgid "Analysis history"
+msgstr "Історія перевірок"
+
+msgid "Analysis"
+msgstr "Перевірка"
+
+msgid "Best submissions use Ejudge judging rules before the language and run-ID filters. VCS submissions are not analyzed."
+msgstr "Найкращі розв’язки обираються за правилами Ejudge до фільтрів мови та номерів розв’язків. Розв’язки з VCS не аналізуються."
+
+msgid "Best submissions"
+msgstr "Найкращі розв’язки"
+
+msgid "Common template (optional source file)"
+msgstr "Спільний шаблон (необов’язковий файл вихідного коду)"
+
+msgid "Delete this analysis and its files"
+msgstr "Видалити цю перевірку та її файли"
+
+msgid "Second run"
+msgstr "Другий розв’язок"
+
+msgid "Include hidden submissions"
+msgstr "Включити приховані розв’язки"
+
+msgid "JPlag is not configured. Existing contest functionality remains available."
+msgstr "JPlag не налаштовано. Наявні функції змагання залишаються доступними."
+
+msgid "Not analyzed: fewer than two submissions."
+msgstr "Не аналізується: менше двох розв’язків."
+
+msgid "Open contest"
+msgstr "Відкрити змагання"
+
+msgid "Open report"
+msgstr "Відкрити звіт"
+
+msgid "Reviewed pairs"
+msgstr "Розглянуті пари"
+
+msgid "Reviewed"
+msgstr "Розглянуто"
+
+msgid "Run IDs"
+msgstr "Номери розв’язків"
+
+msgid "Run analysis"
+msgstr "Запустити перевірку"
+
+msgid "Similarity alone does not establish plagiarism. Jury decisions remain manual."
+msgstr "Відсоток схожості сам по собі не доводить плагіат. Рішення ухвалює журі."
+
+msgid "Similarity threshold"
+msgstr "Поріг схожості"
+
+msgid "optional, separated by spaces or commas"
+msgstr "необов’язково, через пробіли або коми"
+
+msgid "Preparing analysis"
+msgstr "Підготовка перевірки"
+
+msgid "Analysis queued"
+msgstr "У черзі"
+
+msgid "Analysis running"
+msgstr "Перевірка триває"
+
+msgid "Analysis finished"
+msgstr "Перевірку завершено"
+
+msgid "Analysis failed"
+msgstr "Помилка перевірки"
+
+msgid "Analysis interrupted"
+msgstr "Перевірку перервано"
+
+msgid "Browser notifications"
+msgstr "Сповіщення браузера"
+
+msgid "Notify about completed testing, jury replies and announcements while this tab is in the background"
+msgstr "Сповіщати про завершення перевірки, відповіді журі й оголошення, коли вкладка у фоні"
+
+msgid "Uses the existing status refresh interval. Notifications do not contain source code or message text."
+msgstr "Використовується наявний інтервал оновлення. Сповіщення не містять вихідного коду чи тексту повідомлень."
+
+msgid "A new jury reply is available. Open messages to read it."
+msgstr "Отримано нову відповідь журі. Відкрийте повідомлення, щоб її прочитати."
+
+msgid "A new announcement is available. Open messages to read it."
+msgstr "Опубліковано нове оголошення. Відкрийте повідомлення, щоб його прочитати."
+
+msgid "Browser notifications are unavailable. Use the existing status and messages pages."
+msgstr "Сповіщення браузера недоступні. Використовуйте звичайні сторінки стану та повідомлень."
+
+msgid "Notification permission was not granted."
+msgstr "Дозвіл на сповіщення не надано."
+
+msgid "Compare own submissions"
+msgstr "Порівняння власних розв’язків"
+
+msgid "Cannot compare these sources. Check run IDs and source access."
+msgstr "Не вдалося порівняти вихідні тексти. Перевірте номери розв’язків і доступ до коду."
+
+msgid "Sources are too large or too different for automatic alignment. Use the original source pages."
+msgstr "Вихідні тексти завеликі або надто різні для автоматичного зіставлення. Відкрийте звичайні сторінки коду."
+
+msgid "Loading sources..."
+msgstr "Завантаження вихідних текстів..."
+
+msgid "Source comparison requires JavaScript. The original source view remains available."
+msgstr "Для порівняння потрібен JavaScript. Звичайний перегляд коду залишається доступним."
+
+msgid "Close comparison"
+msgstr "Закрити порівняння"
+
+msgid "Antiplagiat"
+msgstr "Antiplagiat"
+
+msgid "New analysis"
+msgstr "Нова перевірка"
+
+msgid "Copied"
+msgstr "Скопійовано"
+
+msgid "Copy failed"
+msgstr "Не вдалося скопіювати"
+
+msgid "Save drafts locally until logout"
+msgstr "Зберігати чернетки локально до виходу з облікового запису"
+
+msgid "Keep drafts after closing the browser (personal devices only)"
+msgstr "Зберігати після закриття браузера (лише на особистому пристрої)"
+
+msgid "Use this code for a test run"
+msgstr "Використати цей код для запуску на власному тесті"
+
+msgid "Use this code in the submission form"
+msgstr "Перенести цей код у форму надсилання"
+
+msgid "Replace the code or selected file in the other form?"
+msgstr "Замінити код або вибраний файл в іншій формі?"
+
+msgid "Submission access by problem"
+msgstr "Надсилання розв’язків за задачами"
+
+msgid "Block submissions"
+msgstr "Заблокувати надсилання"
+
+msgid "Unblock submissions"
+msgstr "Розблокувати надсилання"
+
+msgid "Submissions for this problem are blocked."
+msgstr "Надсилання розв’язків цієї задачі заблоковано."
+
+msgid "Team registration"
+msgstr "Реєстрація команди"
+
+msgid "Surname 1"
+msgstr "Прізвище 1"
+
+msgid "Surname 2"
+msgstr "Прізвище 2"
+
+msgid "Surname 3"
+msgstr "Прізвище 3"
+
+msgid "Leave a surname empty if there is no participant."
+msgstr "Залиште прізвище порожнім, якщо учасника немає."
+
+msgid "Enter a team name and check the surnames."
+msgstr "Введіть назву команди та перевірте прізвища."

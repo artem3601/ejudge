@@ -4,7 +4,8 @@
 #ifndef __RCC_STRING_H__
 #define __RCC_STRING_H__
 
-/* Copyright (C) 1999-2004 Alexander Chernov <cher@ispras.ru> */
+/* Copyright (C) 1999-2026 Alexander Chernov <cher@ispras.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * library is free software; you can redistribute it and/or

@@ -1,6 +1,7 @@
 #!/bin/sh
 # $Id$
-# Copyright (C) 2004 Alexander Chernov <cher@unicorn.cmc.msu.ru>
+# Copyright (C) 2004-2026 Alexander Chernov <cher@unicorn.cmc.msu.ru>
+# Modified by Artem Mirijanyan.
 
 festival_home_dir="@ac_cv_festival_home@"
 

@@ -1,6 +1,7 @@
 /* $Id$ */
 
-/* Copyright (C) 1998-2014 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 1998-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 /* Created: <1998-04-22 22:11:30 cher> */
 
 /*

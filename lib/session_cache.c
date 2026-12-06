@@ -1,6 +1,7 @@
 /* -*- mode: c; c-basic-offset: 4 -*- */
 
-/* Copyright (C) 2023 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 2023-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify
@@ -69,6 +70,27 @@ idc_init(struct id_cache *idc)
 {
     nsc_init(&idc->s);
     tc_init(&idc->t);
+}
+
+void
+idc_invalidate(struct id_cache *idc, int user_id)
+{
+    /* Requests can hold pointers into these arrays while an ej-users
+     * notification is handled. Mark entries stale without freeing them. */
+    for (int i = 0; i < idc->s.reserved; ++i) {
+        struct new_session_info *info = &idc->s.info[i];
+        if (info->session_id && (user_id <= 0 || info->user_id == user_id)) {
+            info->cmd = 0;
+            info->refresh_time = 0;
+        }
+    }
+    for (int i = 0; i < idc->t.reserved; ++i) {
+        struct cached_token_info *info = &idc->t.info[i];
+        if (info->used && (user_id <= 0 || info->user_id == user_id)) {
+            info->cmd = 0;
+            info->refresh_time = 0;
+        }
+    }
 }
 
 static inline int

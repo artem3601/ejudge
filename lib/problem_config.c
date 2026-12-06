@@ -1,7 +1,8 @@
 /* -*- c -*- */
 /* $Id$ */
 
-/* Copyright (C) 2012-2014 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 2012-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify
@@ -26,6 +27,7 @@
 void
 problem_config_section_init(struct generic_section_config *gp)
 {
+  ((struct problem_config_section *) gp)->run_count = -1;
   for (int field_id = META_PROBLEM_CONFIG_SECTION_manual_checking;
        field_id < META_PROBLEM_CONFIG_SECTION_init_env;
        ++field_id) {

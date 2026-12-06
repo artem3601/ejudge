@@ -1,5 +1,6 @@
 #! /bin/bash
 # Copyright (c) 2013-2026 Alexander Chernov <cher@ejudge.ru>
+# Modified by Artem Mirijanyan.
 
 # A script for compilation of Pascal ABC.NET programs using the mono compiler.
 # Usage: pasabc-linux in-file out-file

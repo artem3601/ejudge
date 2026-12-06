@@ -1,6 +1,7 @@
 /* -*- mode: c -*- */
 
-/* Copyright (C) 2006-2023 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 2006-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify
@@ -2164,6 +2165,26 @@ ws_client_get_reply_id(struct client_state *p)
 {
   struct ws_client_state *pp = (struct ws_client_state *) p;
   return ++pp->reply_id;
+}
+
+void
+nsf_invalidate_client_auth(struct server_framework_state *state, int user_id)
+{
+  if (!state) return;
+  for (struct ws_client_state *p = state->ws_first; p; p = (struct ws_client_state *) p->b.next) {
+    struct client_auth *auth = p->auth;
+    if (!auth || auth->user_id <= 0 || (user_id > 0 && auth->user_id != user_id)) continue;
+    /* Notification callbacks can run inside a request holding this pointer.
+     * Revoke its authority in place; its normal owner will free it later. */
+    auth->user_id = 0;
+    auth->priv_level = 0;
+    auth->role = 0;
+    auth->caps = 0;
+    auth->expire_time = 0;
+    auth->contest_id = 0;
+    if (auth->login) auth->login[0] = 0;
+    if (auth->name) auth->name[0] = 0;
+  }
 }
 
 static const struct client_auth *

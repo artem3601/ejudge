@@ -711,6 +711,8 @@ MSGFMT
 MSGMERGE
 XGETTEXT
 ICONV
+ac_cv_totp_qr_libs
+ac_cv_totp_libs
 CPP
 LEXLIB
 LEX_OUTPUT_ROOT
@@ -807,6 +809,8 @@ enable_werror
 enable_preserve_scripts
 enable_lang_config_dir
 enable_libmongoc
+enable_totp
+enable_totp_qr
 with_rest
 with_primary_user
 with_exec_user
@@ -1488,6 +1492,10 @@ Optional Features:
                           install language config scripts into specified
                           directory
   --enable-libmongoc      enable libmongoc mongo client library
+  --enable-totp           enable TOTP authentication with OpenSSL (default:
+                          auto)
+  --enable-totp-qr        enable local TOTP QR codes with libqrencode
+                          (default: auto)
 
 Optional Packages:
   --with-PACKAGE[=ARG]    use PACKAGE [ARG=yes]
@@ -6441,6 +6449,26 @@ esac
 fi
 
 
+# Check whether --enable-totp was given.
+if test ${enable_totp+y}
+then :
+  enableval=$enable_totp; ac_cv_enable_totp="${enableval}"
+else case e in #(
+  e) ac_cv_enable_totp=auto ;;
+esac
+fi
+
+
+# Check whether --enable-totp-qr was given.
+if test ${enable_totp_qr+y}
+then :
+  enableval=$enable_totp_qr; ac_cv_enable_totp_qr="${enableval}"
+else case e in #(
+  e) ac_cv_enable_totp_qr=auto ;;
+esac
+fi
+
+
 
 # Check whether --with-rest was given.
 if test ${with_rest+y}
@@ -7504,6 +7532,177 @@ then :
 else case e in #(
   e) ac_cv_has_lib_hiredis= ;;
 esac
+fi
+
+
+case "${ac_cv_enable_totp}" in
+  yes|no|auto) ;;
+  *) { { printf "%s\n" "$as_me:${as_lineno-$LINENO}: error: in '$ac_pwd':" >&5
+printf "%s\n" "$as_me: error: in '$ac_pwd':" >&2;}
+as_fn_error $? "invalid value for --enable-totp
+See 'config.log' for more details" "$LINENO" 5; } ;;
+esac
+ac_cv_totp_libs=
+if [ x"${ac_cv_enable_totp}" != xno ]
+then
+  ac_fn_c_check_header_compile "$LINENO" "openssl/evp.h" "ac_cv_header_openssl_evp_h" "$ac_includes_default"
+if test "x$ac_cv_header_openssl_evp_h" = xyes
+then :
+  ac_cv_totp_header=1
+else case e in #(
+  e) ac_cv_totp_header=0 ;;
+esac
+fi
+
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for EVP_aes_256_gcm in -lcrypto" >&5
+printf %s "checking for EVP_aes_256_gcm in -lcrypto... " >&6; }
+if test ${ac_cv_lib_crypto_EVP_aes_256_gcm+y}
+then :
+  printf %s "(cached) " >&6
+else case e in #(
+  e) ac_check_lib_save_LIBS=$LIBS
+LIBS="-lcrypto  $LIBS"
+cat confdefs.h - <<_ACEOF >conftest.$ac_ext
+/* end confdefs.h.  */
+
+/* Override any GCC internal prototype to avoid an error.
+   Use char because int might match the return type of a GCC
+   builtin and then its argument prototype would still apply.
+   The 'extern "C"' is for builds by C++ compilers;
+   although this is not generally supported in C code supporting it here
+   has little cost and some practical benefit (sr 110532).  */
+#ifdef __cplusplus
+extern "C"
+#endif
+char EVP_aes_256_gcm (void);
+int
+main (void)
+{
+return EVP_aes_256_gcm ();
+  ;
+  return 0;
+}
+_ACEOF
+if ac_fn_c_try_link "$LINENO"
+then :
+  ac_cv_lib_crypto_EVP_aes_256_gcm=yes
+else case e in #(
+  e) ac_cv_lib_crypto_EVP_aes_256_gcm=no ;;
+esac
+fi
+rm -f core conftest.err conftest.$ac_objext conftest.beam \
+    conftest$ac_exeext conftest.$ac_ext
+LIBS=$ac_check_lib_save_LIBS ;;
+esac
+fi
+{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $ac_cv_lib_crypto_EVP_aes_256_gcm" >&5
+printf "%s\n" "$ac_cv_lib_crypto_EVP_aes_256_gcm" >&6; }
+if test "x$ac_cv_lib_crypto_EVP_aes_256_gcm" = xyes
+then :
+  ac_cv_totp_crypto=1
+else case e in #(
+  e) ac_cv_totp_crypto=0 ;;
+esac
+fi
+
+  if [ x"${ac_cv_totp_header}" = x1 -a x"${ac_cv_totp_crypto}" = x1 ]
+  then
+    ac_cv_totp_libs=-lcrypto
+    printf "%s\n" "#define CONF_ENABLE_TOTP 1" >>confdefs.h
+
+  elif [ x"${ac_cv_enable_totp}" = xyes ]
+  then
+    { { printf "%s\n" "$as_me:${as_lineno-$LINENO}: error: in '$ac_pwd':" >&5
+printf "%s\n" "$as_me: error: in '$ac_pwd':" >&2;}
+as_fn_error $? "TOTP requires OpenSSL development headers and libcrypto
+See 'config.log' for more details" "$LINENO" 5; }
+  fi
+fi
+
+
+case "${ac_cv_enable_totp_qr}" in
+  yes|no|auto) ;;
+  *) { { printf "%s\n" "$as_me:${as_lineno-$LINENO}: error: in '$ac_pwd':" >&5
+printf "%s\n" "$as_me: error: in '$ac_pwd':" >&2;}
+as_fn_error $? "invalid value for --enable-totp-qr
+See 'config.log' for more details" "$LINENO" 5; } ;;
+esac
+ac_cv_totp_qr_libs=
+if [ x"${ac_cv_enable_totp_qr}" != xno -a x"${ac_cv_totp_libs}" != x ]
+then
+  ac_fn_c_check_header_compile "$LINENO" "qrencode.h" "ac_cv_header_qrencode_h" "$ac_includes_default"
+if test "x$ac_cv_header_qrencode_h" = xyes
+then :
+  ac_cv_totp_qr_header=1
+else case e in #(
+  e) ac_cv_totp_qr_header=0 ;;
+esac
+fi
+
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for QRcode_encodeString8bit in -lqrencode" >&5
+printf %s "checking for QRcode_encodeString8bit in -lqrencode... " >&6; }
+if test ${ac_cv_lib_qrencode_QRcode_encodeString8bit+y}
+then :
+  printf %s "(cached) " >&6
+else case e in #(
+  e) ac_check_lib_save_LIBS=$LIBS
+LIBS="-lqrencode  $LIBS"
+cat confdefs.h - <<_ACEOF >conftest.$ac_ext
+/* end confdefs.h.  */
+
+/* Override any GCC internal prototype to avoid an error.
+   Use char because int might match the return type of a GCC
+   builtin and then its argument prototype would still apply.
+   The 'extern "C"' is for builds by C++ compilers;
+   although this is not generally supported in C code supporting it here
+   has little cost and some practical benefit (sr 110532).  */
+#ifdef __cplusplus
+extern "C"
+#endif
+char QRcode_encodeString8bit (void);
+int
+main (void)
+{
+return QRcode_encodeString8bit ();
+  ;
+  return 0;
+}
+_ACEOF
+if ac_fn_c_try_link "$LINENO"
+then :
+  ac_cv_lib_qrencode_QRcode_encodeString8bit=yes
+else case e in #(
+  e) ac_cv_lib_qrencode_QRcode_encodeString8bit=no ;;
+esac
+fi
+rm -f core conftest.err conftest.$ac_objext conftest.beam \
+    conftest$ac_exeext conftest.$ac_ext
+LIBS=$ac_check_lib_save_LIBS ;;
+esac
+fi
+{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $ac_cv_lib_qrencode_QRcode_encodeString8bit" >&5
+printf "%s\n" "$ac_cv_lib_qrencode_QRcode_encodeString8bit" >&6; }
+if test "x$ac_cv_lib_qrencode_QRcode_encodeString8bit" = xyes
+then :
+  ac_cv_totp_qr_library=1
+else case e in #(
+  e) ac_cv_totp_qr_library=0 ;;
+esac
+fi
+
+  if [ x"${ac_cv_totp_qr_header}" = x1 -a x"${ac_cv_totp_qr_library}" = x1 ]
+  then
+    ac_cv_totp_qr_libs=-lqrencode
+    printf "%s\n" "#define CONF_ENABLE_TOTP_QR 1" >>confdefs.h
+
+  fi
+fi
+if [ x"${ac_cv_enable_totp_qr}" = xyes -a x"${ac_cv_totp_qr_libs}" = x ]
+then
+  { { printf "%s\n" "$as_me:${as_lineno-$LINENO}: error: in '$ac_pwd':" >&5
+printf "%s\n" "$as_me: error: in '$ac_pwd':" >&2;}
+as_fn_error $? "TOTP QR codes require enabled TOTP and libqrencode development files
+See 'config.log' for more details" "$LINENO" 5; }
 fi
 
 
@@ -9512,7 +9711,7 @@ then
 
 fi
 
-ac_config_headers="$ac_config_headers config.h"
+ac_config_headers="$ac_config_headers config.h include/ejudge/config.h:config.h.in"
 
 
 
@@ -10217,6 +10416,7 @@ for ac_config_target in $ac_config_targets
 do
   case $ac_config_target in
     "config.h") CONFIG_HEADERS="$CONFIG_HEADERS config.h" ;;
+    "include/ejudge/config.h") CONFIG_HEADERS="$CONFIG_HEADERS include/ejudge/config.h:config.h.in" ;;
     "Makefile") CONFIG_FILES="$CONFIG_FILES Makefile" ;;
     "extra/Makefile") CONFIG_FILES="$CONFIG_FILES extra/Makefile" ;;
     "extra/captest/Makefile") CONFIG_FILES="$CONFIG_FILES extra/captest/Makefile" ;;
@@ -10992,8 +11192,6 @@ printf "%s\n" "$as_me: WARNING: unrecognized options: $ac_unrecognized_opts" >&2
 fi
 
 
-#cp -p config.h include/reuse
-cp -p config.h include/ejudge
 cp -p libdwarf/libdwarf/dwarf.h include/libdwarf-internal
 cp -p libdwarf/libdwarf/libdwarf.h include/libdwarf-internal
 

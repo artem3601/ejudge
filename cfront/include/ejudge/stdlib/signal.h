@@ -4,7 +4,8 @@
 #ifndef __RCC_SIGNAL_H__
 #define __RCC_SIGNAL_H__
 
-/* Copyright (C) 2002-2005 Alexander Chernov <cher@ispras.ru> */
+/* Copyright (C) 2002-2026 Alexander Chernov <cher@ispras.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This library is free software; you can redistribute it and/or

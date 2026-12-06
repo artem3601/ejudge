@@ -2,6 +2,10 @@
 %><%@include "includes.csp"
 %><%
 
+#include <ctype.h>
+#include <errno.h>
+#include <stdlib.h>
+
 #define COPYSTR(f) snprintf(prob->f, sizeof(prob->f), "%s", (f))
 #define MOVEENV(f) sarray_free(prob->f); prob->f = f; f = NULL
 #define MOVESTR(f) xfree(prob->f); prob->f = f; f = NULL
@@ -34,6 +38,13 @@
     unsigned char *start_cmd = NULL;
     ejintbool_t start_cmd_dflt = 0;
     char **start_env = NULL;
+    int run_count = -1;
+    ejintbool_t run_count_dflt = 0;
+    unsigned char *interactor_runs = NULL;
+    ejintbool_t interactor_runs_dflt = 0;
+    unsigned char *checker_protocol = NULL;
+    char **checker_args = NULL;
+    char **interactor_args = NULL;
 
     int i;
     struct section_problem_data *prob = NULL;
@@ -62,8 +73,53 @@
 %><s:read var="start_cmd" normalize="yes" nonnull="yes" /><%
 %><s:read var="start_cmd_dflt" default="0" /><%
 %><s:read var="start_env" /><%
+%><s:read var="run_count" default="-1" /><%
+%><s:read var="run_count_dflt" default="0" /><%
+%><s:read var="interactor_runs" normalize="yes" nonnull="yes" /><%
+%><s:read var="interactor_runs_dflt" default="0" /><%
+%><s:read var="checker_protocol" normalize="yes" nonnull="yes" /><%
+%><s:read var="checker_args" /><%
+%><s:read var="interactor_args" /><%
 
     if (retval || !phr->ss) goto cleanup;
+
+    if (run_count_dflt) run_count = -1;
+    if (run_count != -1 && (run_count < 1 || run_count > 64)) {
+        fprintf(msg_f, "Solution passes must be between 1 and 64.\n");
+        FAIL(SSERV_ERR_INVALID_PARAMETER);
+    }
+    if (interactor_runs_dflt || !interactor_runs[0]) {
+        xfree(interactor_runs);
+        interactor_runs = NULL;
+    }
+    if (!checker_protocol[0]) {
+        xfree(checker_protocol);
+        checker_protocol = NULL;
+    } else if (strcmp(checker_protocol, "ejudge") && strcmp(checker_protocol, "polygon")
+               && strcmp(checker_protocol, "testlib") && strcmp(checker_protocol, "multipass")) {
+        fprintf(msg_f, "Unknown checker protocol.\n");
+        FAIL(SSERV_ERR_INVALID_PARAMETER);
+    }
+    if (interactor_runs) {
+        const unsigned char *p = interactor_runs;
+        int count = 0;
+        while (*p) {
+            while (isspace(*p) || *p == ',') ++p;
+            if (!*p) break;
+            char *end = NULL;
+            errno = 0;
+            long number = strtol(p, &end, 10);
+            if (!isdigit(*p) || errno || number < 1 || number > 64
+                || (run_count > 0 && number > run_count)
+                || (*end && !isspace((unsigned char) *end) && *end != ',')) {
+                fprintf(msg_f, "Invalid interactor pass list.\n");
+                FAIL(SSERV_ERR_INVALID_PARAMETER);
+            }
+            ++count;
+            p = (unsigned char *) end;
+        }
+        if (!count) FAIL(SSERV_ERR_INVALID_PARAMETER);
+    }
 
     if (disable_testing > 0) disable_testing = 1;
     if (disable_auto_testing > 0) disable_auto_testing = 1;
@@ -143,6 +199,11 @@
         prob->ignore_term_signal = ignore_term_signal;
         MOVESTR(start_cmd);
         MOVEENV(start_env);
+        prob->run_count = run_count;
+        MOVESTR(interactor_runs);
+        MOVESTR(checker_protocol);
+        MOVEENV(checker_args);
+        MOVEENV(interactor_args);
     }
 
 cleanup:;
@@ -161,4 +222,10 @@ cleanup:;
     xfree(output_file);
     xfree(start_cmd);
     sarray_free(start_env);
+    xfree(interactor_runs);
+    xfree(checker_protocol);
+    sarray_free(checker_args);
+    sarray_free(interactor_args);
+    /* The form reports validation errors in the JSON retval above. */
+    retval = 0;
 %>

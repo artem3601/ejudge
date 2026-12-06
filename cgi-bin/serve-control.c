@@ -1,6 +1,7 @@
 /* -*- mode: c -*- */
 
-/* Copyright (C) 2004-2024 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 2004-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify
@@ -30,6 +31,7 @@
 #include "ejudge/super_proto.h"
 #include "ejudge/compat.h"
 #include "ejudge/cJSON.h"
+#include "ejudge/totp_html.h"
 
 #include "ejudge/xalloc.h"
 #include "ejudge/logger.h"
@@ -775,11 +777,71 @@ operation_status_page(int userlist_code,
   exit(0);
 }
 
+static int
+check_totp_origin(void)
+{
+  return totp_check_origin(ssl_flag, (unsigned char *) getenv("REQUEST_METHOD"),
+    (unsigned char *) getenv("HTTP_HOST"), (unsigned char *) getenv("HTTP_ORIGIN"),
+    (unsigned char *) getenv("HTTP_SEC_FETCH_SITE"));
+}
+
+static void display_totp_page(struct userlist_pk_totp_challenge *, int) __attribute__((noreturn));
+static void
+display_totp_page(struct userlist_pk_totp_challenge *challenge, int error)
+{
+  session_id = 0;
+  client_key = challenge->client_key;
+  totp_write_headers(stdout, ssl_flag, client_key);
+  client_put_header(stdout, 0, 0, config->charset, 1, 0, 0, 0, "%s", _("Two-factor authentication"));
+  totp_write_form(stdout, challenge, self_url, error, NULL, NULL);
+  client_put_footer(stdout, 0);
+  volatile unsigned char *p = (unsigned char *) challenge;
+  for (size_t i = 0; i < sizeof(*challenge); ++i) p[i] = 0;
+  exit(0);
+}
+
+static void
+copy_totp_login(const struct UserlistGetCookieResult *login)
+{
+  if (!login->data || login->data->contest_id || login->data->priv_level <= 0
+      || login->data->team_login || login->data->is_ws || login->data->is_job) permission_denied();
+  user_id = login->data->user_id;
+  session_id = login->data->cookie;
+  client_key = login->data->client_key;
+  priv_level = login->data->priv_level;
+  user_login = xstrdup(login->login);
+  user_name = xstrdup(login->name);
+}
+
 static void
 authentificate(char *argv[])
 {
   int r;
   unsigned char buf[512];
+
+  const unsigned char *token = cgi_param("totp_challenge");
+  if (token) {
+    const unsigned char *code = cgi_param("totp_code");
+    struct userlist_pk_totp_finish request = {
+      .request_id = ULS_TOTP_FINISH, .origin_ip = user_ip, .ssl = ssl_flag, .client_key = client_key,
+    };
+    if (!check_totp_origin() || !code || strlen((const char *) code) != 6
+        || totp_parse_challenge(token, request.challenge) < 0) permission_denied();
+    memcpy(request.code, code, 6);
+    open_userlist_server();
+    struct UserlistGetCookieResult login = {};
+    r = userlist_clnt_totp_finish(userlist_conn, &request, &login);
+    memset(request.code, 0, sizeof(request.code));
+    if (r == -ULS_ERR_TOTP_INVALID) {
+      struct userlist_pk_totp_challenge retry = { .client_key = client_key };
+      memcpy(retry.challenge, request.challenge, sizeof(retry.challenge));
+      display_totp_page(&retry, -r);
+    }
+    if (r < 0) fatal_server_error(r);
+    copy_totp_login(&login);
+    xfree(login.data);
+    goto login_success;
+  }
 
   if (get_session_id("SID", &session_id) && client_key) {
     open_userlist_server();
@@ -823,6 +885,19 @@ authentificate(char *argv[])
                                &client_key,
                                &priv_level,
                                &user_name);
+  if (r == -ULS_ERR_TOTP_REQUIRED) {
+    if (!check_totp_origin()) permission_denied();
+    struct userlist_pk_do_login context = {
+      .request_id = ULS_PRIV_LOGIN, .origin_ip = user_ip, .ssl = ssl_flag,
+      .client_key = client_key, .role = USER_ROLE_ADMIN,
+    };
+    struct userlist_pk_totp_challenge challenge;
+    struct UserlistGetCookieResult login = {};
+    r = userlist_clnt_totp_login(userlist_conn, 0, &context, user_login, user_password, &challenge, &login);
+    if (r == ULS_TOTP_CHALLENGE) display_totp_page(&challenge, 0);
+    if (r == ULS_LOGIN_COOKIE || r == ULS_LOGIN_OK) copy_totp_login(&login);
+    xfree(login.data);
+  }
   if (r < 0) {
     switch (-r) {
     case ULS_ERR_INVALID_LOGIN:
@@ -836,6 +911,7 @@ authentificate(char *argv[])
     }
   }
 
+login_success:
   hyperref(buf, sizeof(buf), session_id, self_url, 0);
   client_put_refresh_header(config->charset, buf, 0, "Login successfull");
   printf("<p>%s</p>", _("Login successfull. Now entering the main page."));

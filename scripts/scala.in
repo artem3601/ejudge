@@ -1,5 +1,6 @@
 #! /bin/bash
 # Copyright (c) 2017-2026 Alexander Chernov <cher@ejudge.ru>
+# Modified by Artem Mirijanyan.
 
 # Usage: scala in-file out-file
 # The working dir must not contain any .class files.

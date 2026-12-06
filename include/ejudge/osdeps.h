@@ -3,7 +3,8 @@
 #ifndef __REUSE_OSDEPS_H__
 #define __REUSE_OSDEPS_H__
 
-/* Copyright (C) 1997-2014 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 1997-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 /* Created: <1997-11-18 16:14:11 cher> */
 
 /*

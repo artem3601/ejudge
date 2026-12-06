@@ -1,6 +1,7 @@
 /* -*- mode: c; c-basic-offset: 4 -*- */
 
 /* Copyright (C) 2025-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify
@@ -39,6 +40,8 @@ static char const * const problem_xml_elem_map[] =
     [PPXML_TUTORIALS] = "tutorials",
     [PPXML_TUTORIAL] = "tutorial",
     [PPXML_JUDGING] = "judging",
+    [PPXML_RUNS] = "runs",
+    [PPXML_RUN] = "run",
     [PPXML_TESTSET] = "testset",
     [PPXML_TIME_LIMIT] = "time-limit",
     [PPXML_MEMORY_LIMIT] = "memory-limit",
@@ -343,6 +346,13 @@ static const char * const ppxml_lang_strings[] =
     [PPXML_LANG_UZBEK] = "uzbek",
     [PPXML_LANG_VIETNAMESE] = "vietnamese",
 };
+const unsigned char *
+ppxml_unparse_language(int language)
+{
+    if (language <= 0 || language >= sizeof(ppxml_lang_strings) / sizeof(ppxml_lang_strings[0])) return NULL;
+    return (const unsigned char *) ppxml_lang_strings[language];
+}
+
 static int ppxml_lang_parse(const unsigned char *s)
 {
     if (s) {
@@ -1240,6 +1250,22 @@ ppxml_parse_interactor(struct ppxml_parse_context *cntx, struct xml_tree *p)
             struct ppxml_binary *t = ppxml_parse_binary(cntx, q);
             if (!t) return NULL;
             pp->binary = t;
+        } else if (q->tag == PPXML_RUNS) {
+            if (pp->runs_specified) return cntx->ops->err_elem_redefined(cntx, q);
+            pp->runs_specified = 1;
+            if (q->first) return cntx->ops->err_attr_not_allowed(cntx, q, q->first);
+            for (struct xml_tree *r = q->first_down; r; r = r->right) {
+                if (r->tag != PPXML_RUN || r->first || r->first_down || !r->text)
+                    return cntx->ops->err_elem_invalid(cntx, r);
+                char *ep = NULL;
+                errno = 0;
+                long n = strtol(r->text, &ep, 10);
+                while (ep && isspace((unsigned char) *ep)) ++ep;
+                if (errno || !ep || *ep || ep == (char *) r->text || n < 1 || n > 64)
+                    return cntx->ops->err_elem_invalid(cntx, r);
+                pp->runs |= 1ULL << (n - 1);
+            }
+            if (!pp->runs) return cntx->ops->err_elem_invalid(cntx, q);
         } else {
             return cntx->ops->err_elem_invalid(cntx, q);
         }

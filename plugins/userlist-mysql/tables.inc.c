@@ -1,6 +1,7 @@
 /* -*- mode: c -*- */
 
-/* Copyright (C) 2008-2022 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 2008-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify
@@ -15,7 +16,7 @@
  */
 
 // the number of columns in `cookies' table
-enum { COOKIE_WIDTH = 14 };
+enum { COOKIE_WIDTH = 15 };
 
 #define COOKIE_OFFSET(f) XOFFSET(struct userlist_cookie, f)
 static struct common_mysql_parse_spec cookie_spec[COOKIE_WIDTH] =
@@ -48,6 +49,8 @@ static struct common_mysql_parse_spec cookie_spec[COOKIE_WIDTH] =
   { 0, 'b', "is_ws", COOKIE_OFFSET(is_ws), 0 },
   //[13]      is_job TINYINT NOT NULL DEFAULT 0,
   { 0, 'b', "is_job", COOKIE_OFFSET(is_job), 0 },
+  //[14]      mfa_level TINYINT NOT NULL DEFAULT 0,
+  { 0, 'b', "mfa_level", COOKIE_OFFSET(mfa_level), 0 },
 };
 
 // the number of columns in `cntsregs' table

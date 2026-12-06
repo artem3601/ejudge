@@ -1,7 +1,8 @@
 # -*- mode: po; coding: utf-8 -*-
 # ejudgecheckers messages catalog
 # $Id$
-# Copyright (C) 2013 Alexander Chernov <cher@ejudge.ru>
+# Copyright (C) 2013-2026 Alexander Chernov <cher@ejudge.ru>
+# Modified by Artem Mirijanyan.
 #
 msgid ""
 msgstr ""

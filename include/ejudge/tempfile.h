@@ -3,7 +3,8 @@
 #ifndef __REUSE_TEMPFILE_H__
 #define __REUSE_TEMPFILE_H__
 
-/* Copyright (C) 1998-2014 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 1998-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 /* Created: <1998-01-20 19:09:40 cher> */
 
 /*

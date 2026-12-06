@@ -18,6 +18,7 @@
     int user_contest = 0;
     unsigned char *default_locale = NULL;
     ejintbool_t personal = 0;
+    int enable_team_name_setup = 0;
     int locale_id = -1;
 
     char *msg_s = NULL;
@@ -31,6 +32,7 @@
 %><s:read var="user_contest" default="0" /><%
 %><s:read var="default_locale" normalize="yes" /><%
 %><s:read var="personal" default="0" /><%
+%><s:read var="enable_team_name_setup" default="0" /><%
 
     if (!name) {
         fprintf(msg_f, "Contest Name must be specified<br/>");
@@ -57,6 +59,16 @@
         }
     }
 
+    if (enable_team_name_setup < 0 || enable_team_name_setup > 1) {
+        fprintf(msg_f, "Invalid team name setup flag<br/>");
+        retval = SSERV_ERR_INV_PARAM;
+    }
+    if (enable_team_name_setup && (personal || (phr->ss && phr->ss->edited_cnts
+        && (phr->ss->edited_cnts->disable_name || phr->ss->edited_cnts->read_only_name)))) {
+        fprintf(msg_f, "Team name setup requires a team contest with editable names<br/>");
+        retval = SSERV_ERR_INV_PARAM;
+    }
+
     if (!retval && phr->ss) {
         struct contest_desc *edited_cnts = phr->ss->edited_cnts;
         if (edited_cnts) {
@@ -81,6 +93,7 @@
                 edited_cnts->default_locale = xstrdup2(l10n_unparse_locale(locale_id));
             }
             edited_cnts->personal = personal;
+            edited_cnts->enable_team_name_setup = enable_team_name_setup;
         }
     }
 
@@ -96,7 +109,8 @@ cleanup:;
         "comment" : "<s:v value="comment" json="yes" checkExpr="" />",
         "user_contest" : "<s:v value="user_contest" checkExpr=" > 0" />",
         "default_locale" : "<s:v value="default_locale" json="yes" checkExpr="" />",
-        "personal" : "<s:v value="personal" json="yes" />"
+        "personal" : "<s:v value="personal" json="yes" />",
+        "enable_team_name_setup" : "<s:v value="enable_team_name_setup" json="yes" />"
     },
     "retval" : <s:v value="retval" />,
     "messages" : "<s:v value="msg_s" json="yes" checkExpr="" />"
@@ -110,4 +124,5 @@ cleanup:;
     xfree(comment);
     xfree(default_locale);
     xfree(msg_s);
+    retval = 0;
 %>

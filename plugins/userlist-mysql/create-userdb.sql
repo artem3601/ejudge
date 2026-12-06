@@ -37,6 +37,7 @@ CREATE TABLE %scookies
        expire DATETIME NOT NULL,
        is_ws TINYINT NOT NULL DEFAULT 0,
        is_job TINYINT NOT NULL DEFAULT 0,
+       mfa_level TINYINT NOT NULL DEFAULT 0,
        FOREIGN KEY (user_id) REFERENCES logins (user_id)
        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
@@ -195,4 +196,11 @@ ALTER TABLE %smembers  ADD INDEX members_user_id_idx (user_id),
 ALTER TABLE %sgroupmembers ADD INDEX groupmembers_group_id_idx (group_id),
                            ADD INDEX groupmembers_user_id_idx (user_id);
 
-INSERT INTO %sconfig VALUES ('version', '25');
+CREATE TABLE %1$suser_totp
+       (user_id INT UNSIGNED NOT NULL PRIMARY KEY,
+       revision BIGINT NOT NULL,
+       state VARBINARY(384) NOT NULL,
+       FOREIGN KEY (user_id) REFERENCES %1$slogins (user_id) ON DELETE CASCADE
+       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+INSERT INTO %sconfig VALUES ('version', '26');

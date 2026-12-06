@@ -1,6 +1,7 @@
 /* -*- mode: c -*- */
 
-/* Copyright (C) 2006-2024 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 2006-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify
@@ -254,6 +255,10 @@ struct uldb_plugin_iface plugin_uldb_mysql =
   get_api_keys_count_func,
   get_api_keys_for_user_func,
   remove_api_key_func,
+  .get_totp = get_totp_func,
+  .put_totp = put_totp_func,
+  .set_cookie_mfa = set_cookie_mfa_func,
+  .put_totp_revoke = put_totp_revoke_func,
 };
 
 // the size of the cookies pool, must be power of 2
@@ -772,6 +777,24 @@ check_func(void *data)
       if (state->mi->simple_fquery(state->md, "ALTER TABLE %sapikeys MODIFY COLUMN token VARCHAR(64) NOT NULL, MODIFY COLUMN secret VARCHAR(64) NOT NULL UNIQUE KEY, MODIFY COLUMN payload VARCHAR(1024) DEFAULT NULL, MODIFY COLUMN origin VARCHAR(128) DEFAULT NULL ;", state->md->table_prefix) < 0)
         return -1;
       break;
+    case 25:
+      if (state->mi->simple_fquery(state->md,
+          "CREATE TABLE IF NOT EXISTS %suser_totp ("
+          "user_id INT UNSIGNED NOT NULL PRIMARY KEY, revision BIGINT NOT NULL, "
+          "state VARBINARY(384) NOT NULL, "
+          "FOREIGN KEY (user_id) REFERENCES %slogins (user_id) ON DELETE CASCADE"
+          ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;",
+          state->md->table_prefix, state->md->table_prefix) < 0) return -1;
+      if (state->mi->fquery(state->md, 1,
+          "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() "
+          "AND TABLE_NAME='%scookies' AND COLUMN_NAME='mfa_level';", state->md->table_prefix) < 0) return -1;
+      if (state->mi->next_row(state->md) < 0 || !state->md->row[0]) return -1;
+      int has_mfa_level = !strcmp(state->md->row[0], "1");
+      state->mi->free_res(state->md);
+      if (!has_mfa_level && state->mi->simple_fquery(state->md,
+          "ALTER TABLE %scookies ADD mfa_level TINYINT NOT NULL DEFAULT 0 AFTER is_job;",
+          state->md->table_prefix) < 0) return -1;
+      break;
     default:
       version = -1;
       break;
@@ -1045,6 +1068,13 @@ insert_func(void *data, const struct userlist_user *user, int *p_member_serial)
   if (state->mi->simple_query(state->md, cmd_t, cmd_z) < 0) goto fail;
 
   xfree(cmd_t); cmd_t = 0; cmd_z = 0;
+
+  const struct userlist_totp *totp = userlist_get_totp(user);
+  if (totp && totp->revision) {
+    struct userlist_totp value = *totp;
+    value.revision = 1;
+    if (put_totp_func(data, user->id, 0, &value) != 1) goto fail;
+  }
 
   if (user->cookies) {
     for (p = user->cookies->first_down; p; p = p->right) {
@@ -6493,5 +6523,136 @@ remove_api_key_func(
     api_key_cache_free(state, cache_index);
   }
 
+  return 0;
+}
+
+static int
+get_totp_func(void *data, int user_id, struct userlist_totp *p)
+{
+  struct uldb_mysql_state *state = data;
+  if (!p || user_id <= 0) return -1;
+  memset(p, 0, sizeof(*p));
+  p->last_step = -1;
+  if (state->mi->fquery(state->md, 2,
+      "SELECT state, revision FROM %suser_totp WHERE user_id=%d;",
+      state->md->table_prefix, user_id) < 0) return -1;
+  int result = -1;
+  if (!state->md->row_count) {
+    result = 0;
+  } else if (state->md->row_count == 1 && state->mi->next_row(state->md) >= 0
+             && state->md->row[0] && state->md->row[1]
+             && state->md->lengths[0] == strlen(state->md->row[0])
+             && state->md->lengths[1] == strlen(state->md->row[1])) {
+    struct userlist_totp value;
+    char *end = NULL;
+    errno = 0;
+    long long revision = strtoll(state->md->row[1], &end, 10);
+    if (!errno && end != state->md->row[1] && !*end && revision > 0
+        && userlist_parse_totp((const unsigned char *) state->md->row[0], &value) == 0
+        && value.revision == revision) {
+      *p = value;
+      result = 1;
+    }
+  }
+  state->mi->free_res(state->md);
+  return result;
+}
+
+static int
+put_totp_query(void *data, int user_id, long long revision, const struct userlist_totp *p, int transactional)
+{
+  struct uldb_mysql_state *state = data;
+  unsigned char text[256];
+  if (!p || user_id <= 0 || revision < 0 || p->revision <= revision
+      || p->revision - revision != 1
+      || userlist_unparse_totp(p, text, sizeof(text)) < 0) return -1;
+  char *query = NULL;
+  int length;
+  if (!revision) {
+    length = asprintf(&query,
+        "INSERT IGNORE INTO %suser_totp (user_id, revision, state) VALUES (%d, %lld, '%s');",
+        state->md->table_prefix, user_id, p->revision, text);
+  } else {
+    length = asprintf(&query,
+        "UPDATE %suser_totp SET revision=%lld, state='%s' WHERE user_id=%d AND revision=%lld;",
+        state->md->table_prefix, p->revision, text, user_id, revision);
+  }
+  if (length < 0) return -1;
+  int result;
+  if (transactional) {
+    state->mi->free_res(state->md);
+    result = mysql_real_query(state->md->conn, query, length) ? -1 : 0;
+  } else {
+    result = state->mi->simple_query_bin(state->md, query, length);
+  }
+  free(query);
+  if (result < 0) return -1;
+  return state->mi->affected_rows(state->md) == 1 ? 1 : 0;
+}
+
+static int
+put_totp_func(void *data, int user_id, long long revision, const struct userlist_totp *p)
+{
+  return put_totp_query(data, user_id, revision, p, 0);
+}
+
+static int
+put_totp_revoke_func(void *data, int user_id, long long revision, const struct userlist_totp *p)
+{
+  struct uldb_mysql_state *state = data;
+  if (!state->md->conn) return -1;
+  unsigned char reconnect = 0;
+  if (mysql_options(state->md->conn, MYSQL_OPT_RECONNECT, &reconnect)) return -1;
+  state->mi->free_res(state->md);
+  if (mysql_query(state->md->conn, "START TRANSACTION")) return -1;
+  int result = put_totp_query(data, user_id, revision, p, 1);
+  if (result == 1) {
+    char *query = NULL;
+    if (asprintf(&query, "DELETE FROM %scookies WHERE user_id=%d", state->md->table_prefix, user_id) < 0) {
+      result = -1;
+    } else {
+      if (mysql_real_query(state->md->conn, query, strlen(query))) result = -1;
+      free(query);
+    }
+    query = NULL;
+    if (result == 1) {
+      if (asprintf(&query, "DELETE FROM %sapikeys WHERE user_id=%d", state->md->table_prefix, user_id) < 0) {
+        result = -1;
+      } else {
+        if (mysql_real_query(state->md->conn, query, strlen(query))) result = -1;
+        free(query);
+      }
+    }
+  }
+  if (result == 1 && mysql_query(state->md->conn, "COMMIT")) result = -1;
+  if (result != 1) mysql_query(state->md->conn, "ROLLBACK");
+
+  // A failed COMMIT may still have reached the server; never retain stale credentials.
+  remove_cookie_from_pool_by_uid(state, user_id);
+  int index = state->api_keys.first_entry;
+  while (index > 0) {
+    int next = state->api_keys.entries[index].next_entry;
+    if (state->api_keys.entries[index].api_key.user_id == user_id) {
+      api_key_cache_index_remove(state, index);
+      api_key_cache_secret_remove(state, index);
+      api_key_cache_unlink(state, index);
+      api_key_cache_free(state, index);
+    }
+    index = next;
+  }
+  return result;
+}
+
+static int
+set_cookie_mfa_func(void *data, const struct userlist_cookie *cookie, int level)
+{
+  struct uldb_mysql_state *state = data;
+  unsigned char text[64];
+  if (!cookie || level < 0 || level > 1) return -1;
+  if (state->mi->simple_fquery(state->md,
+      "UPDATE %scookies SET mfa_level=%d WHERE cookie='%s';", state->md->table_prefix,
+      level, xml_unparse_full_cookie(text, sizeof(text), &cookie->cookie, &cookie->client_key)) < 0) return -1;
+  if (state->mi->affected_rows(state->md) != 1 && cookie->mfa_level != level) return -1;
+  ((struct userlist_cookie *) cookie)->mfa_level = level;
   return 0;
 }

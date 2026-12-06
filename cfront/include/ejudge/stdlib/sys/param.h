@@ -1,6 +1,7 @@
 /* -*- c -*- */
 /* $Id$ */
-/* Copyright (C) 2002-2004 Alexander Chernov <cher@ispras.ru> */
+/* Copyright (C) 2002-2026 Alexander Chernov <cher@ispras.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /* This file is derived from `sys/param.h' of the GNU C Library,
    version 2.3.2. The original copyright follows. */

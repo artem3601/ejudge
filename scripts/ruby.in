@@ -1,5 +1,6 @@
 #! /bin/bash
 # Copyright (c) 2008-2026 Alexander Chernov <cher@ejudge.ru>
+# Modified by Artem Mirijanyan.
 
 # This is a `compilation' script for the Ruby language.
 # The idea is to append "#!${RUBYPATH}" string

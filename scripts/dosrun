@@ -1,6 +1,7 @@
 #!/bin/bash
 # $Id$
-# Copyright (c) 2003 Alexander Chernov
+# Copyright (c) 2003-2026 Alexander Chernov
+# Modified by Artem Mirijanyan.
 
 # This script is not actually used.
 # For an actual program to start dosemu see ../extra/dosrun3.c.

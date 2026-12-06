@@ -1,7 +1,8 @@
 /* -*- mode:c -*- */
 /* $Id$ */
 
-/* Copyright (C) 2003-2014 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 2003-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify
@@ -220,7 +221,7 @@ make_buildinfo(void)
 {
   buildinfo[0] = 0;
   /*
-  sprintf(buildinfo, "revision %s, copyright (C) 2003-2005 Alexander Chernov",
+  sprintf(buildinfo, "revision %s, copyright (C) 2003-2026 Alexander Chernov",
           compile_version);
   */
 }

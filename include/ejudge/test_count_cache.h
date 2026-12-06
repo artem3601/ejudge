@@ -3,7 +3,8 @@
 #ifndef __TEST_COUNT_CACHE_H__
 #define __TEST_COUNT_CACHE_H__
 
-/* Copyright (C) 2022 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 2022-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify

@@ -1,7 +1,8 @@
 #ifndef __REUSE_LOGGER_H__
 #define __REUSE_LOGGER_H__
 
-/* Copyright (C) 1997-2024 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 1997-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This library is free software; you can redistribute it and/or

@@ -1,7 +1,9 @@
 <%
 %><%@include "reg_includes.csp"
 %><%
-// local includes go here
+#include "ejudge/ejudge_cfg.h"
+#include "ejudge/userlist_clnt.h"
+#include "ejudge/userlist_proto.h"
 void
 ns_reg_main_page_view_info(
         FILE *fout,

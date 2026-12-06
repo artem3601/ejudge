@@ -2,7 +2,8 @@
 #ifndef __SESSION_CACHE_H__
 #define __SESSION_CACHE_H__
 
-/* Copyright (C) 2023 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 2023-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify
@@ -113,6 +114,7 @@ extern "C" {
 #endif
 
 void idc_init(struct id_cache *idc);
+void idc_invalidate(struct id_cache *idc, int user_id);
 
 struct new_session_info * nsc_insert(struct new_session_cache *nsc, ej_cookie_t session_id, ej_cookie_t client_key);
 struct new_session_info * nsc_find(struct new_session_cache *nsc, ej_cookie_t session_id, ej_cookie_t client_key);

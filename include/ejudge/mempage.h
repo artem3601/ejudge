@@ -3,7 +3,8 @@
 #ifndef __REUSE_MEMPAGE_H__
 #define __REUSE_MEMPAGE_H__
 
-/* Copyright (C) 1995-2014 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 1995-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This library is free software; you can redistribute it and/or

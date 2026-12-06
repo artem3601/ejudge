@@ -1,6 +1,7 @@
 /* -*- c -*- */
 
 /* Copyright (C) 2012-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify
@@ -2573,6 +2574,27 @@ cleanup:
   return status;
 }
 
+struct run_pass_context
+{
+  int index;
+  int count;
+  int checker_controls_passes;
+  int more;
+  int test_num;
+  long long file_limit;
+  full_archive_t archive;
+  unsigned char dir[PATH_MAX];
+  unsigned char feedback[PATH_MAX];
+  unsigned char input[PATH_MAX];
+  unsigned char original[PATH_MAX];
+};
+
+static int run_pass_copy(const unsigned char *, const unsigned char *, long long);
+static int run_pass_finish(struct run_pass_context *, const unsigned char *);
+static void run_pass_feedback(struct run_pass_context *, const unsigned char *);
+static void run_pass_save(struct run_pass_context *, const unsigned char *, const unsigned char *,
+                          const unsigned char *, const unsigned char *);
+
 static __attribute__((unused)) tpTask
 invoke_interactor(
         const unsigned char *interactor_cmd,
@@ -2591,7 +2613,8 @@ invoke_interactor(
         int cur_test,
         const unsigned char *src_path,
         int exec_user_serial,
-        uint64_t test_random_value)
+        uint64_t test_random_value,
+        struct run_pass_context *pass_context)
 {
   tpTask tsk_int = NULL;
   int env_u = 0;
@@ -2608,11 +2631,16 @@ invoke_interactor(
   tsk_int = task_New();
   task_AddArg(tsk_int, interactor_cmd);
   task_AddArg(tsk_int, test_src_path);
-  task_AddArg(tsk_int, output_path);
-  if (corr_src_path && corr_src_path[0]) {
+  if (pass_context && pass_context->checker_controls_passes) {
+    task_AddArg(tsk_int, corr_src_path);
+    task_AddArg(tsk_int, pass_context->feedback);
+  } else {
+    task_AddArg(tsk_int, output_path);
+  }
+  if ((!pass_context || !pass_context->checker_controls_passes) && corr_src_path && corr_src_path[0]) {
     task_AddArg(tsk_int, corr_src_path);
   }
-  if (program_pid > 0 && srgp->testlib_mode <= 0) {
+  if (program_pid > 0 && srgp->testlib_mode <= 0 && (!pass_context || !pass_context->checker_controls_passes)) {
     char buf[64];
     snprintf(buf, sizeof(buf), "%d", program_pid);
     task_AddArg(tsk_int, buf);
@@ -2620,6 +2648,7 @@ invoke_interactor(
   if (srpp->use_info > 0) {
     task_AddArg(tsk_int, info_src_path);
   }
+  if (srpp->interactor_args) for (int i = 0; srpp->interactor_args[i]; ++i) task_AddArg(tsk_int, srpp->interactor_args[i]);
   task_SetPathAsArg0(tsk_int);
   task_SetWorkingDir(tsk_int, working_dir);
   setup_environment(tsk_int, srpp->interactor_env, env_u, env_v, 1);
@@ -2757,7 +2786,8 @@ invoke_checker(
         int output_only,
         const unsigned char *src_path,
         int exec_user_serial,
-        uint64_t test_random_value)
+        uint64_t test_random_value,
+        struct run_pass_context *pass_context)
 {
   tpTask tsk = NULL;
   int status = RUN_CHECK_FAILED;
@@ -2779,8 +2809,13 @@ invoke_checker(
   task_SetPathAsArg0(tsk);
 
   task_AddArg(tsk, test_src);
-  task_AddArg(tsk, output_path);
-  if (srpp->use_corr > 0) {
+  if (pass_context && pass_context->checker_controls_passes) {
+    task_AddArg(tsk, corr_src);
+    task_AddArg(tsk, pass_context->feedback);
+  } else {
+    task_AddArg(tsk, output_path);
+  }
+  if ((!pass_context || !pass_context->checker_controls_passes) && srpp->use_corr > 0) {
     task_AddArg(tsk, corr_src);
   }
   if (srpp->use_info > 0) {
@@ -2791,7 +2826,9 @@ invoke_checker(
     task_AddArg(tsk, working_dir);
   }
 
-  task_SetRedir(tsk, 0, TSR_FILE, "/dev/null", TSK_READ);
+  if (srpp->checker_args) for (int i = 0; srpp->checker_args[i]; ++i) task_AddArg(tsk, srpp->checker_args[i]);
+
+  task_SetRedir(tsk, 0, TSR_FILE, pass_context && pass_context->checker_controls_passes ? output_path : (const unsigned char *) "/dev/null", TSK_READ);
   if (srpp->scoring_checker > 0) {
     task_SetRedir(tsk, 1, TSR_FILE, score_out_path, TSK_REWRITE, TSK_FULL_RW);
     task_SetRedir(tsk, 2, TSR_FILE, check_out_path, TSK_APPEND, TSK_FULL_RW);
@@ -2881,6 +2918,19 @@ invoke_checker(
   }
 
   int exitcode = task_ExitCode(tsk);
+  if (pass_context && pass_context->checker_controls_passes) {
+    run_pass_feedback(pass_context, check_out_path);
+    if (exitcode == 42) {
+      status = run_pass_finish(pass_context, check_out_path);
+      if (status == RUN_OK) cur_info->score = test_max_score;
+    } else if (exitcode == 43) {
+      status = RUN_WRONG_ANSWER_ERR;
+    } else {
+      append_msg_to_log(check_out_path, "Multi-pass checker exited with code %d", exitcode);
+      status = RUN_CHECK_FAILED;
+    }
+    goto cleanup;
+  }
   if (exitcode == 1) exitcode = RUN_WRONG_ANSWER_ERR;
   if (exitcode == 2) exitcode = RUN_PRESENTATION_ERR;
   if (exitcode == RUN_PRESENTATION_ERR && srpp->disable_pe > 0) {
@@ -3539,7 +3589,7 @@ done:;
 }
 
 static int
-run_one_test(
+run_one_test_pass(
         const struct ejudge_cfg *config,
         serve_state_t state,
         const struct super_run_in_packet *srp,
@@ -3574,7 +3624,8 @@ run_one_test(
         const unsigned char *corr_dir,
         const unsigned char *info_dir,
         const unsigned char *tgz_dir,
-        const struct run_properties *run_props)
+        const struct run_properties *run_props,
+        struct run_pass_context *pass_context)
 {
   const struct section_global_data *global = state->global;
 
@@ -3655,6 +3706,7 @@ run_one_test(
   uint64_t test_random_value;
   int clean_up_executed = 0;
 
+  output_path[0] = error_path[0] = check_out_path[0] = 0;
   test_checker_out_path[0] = 0;
   memset(&tstinfo, 0, sizeof(tstinfo));
   exchange_dir[0] = 0;
@@ -3681,6 +3733,9 @@ run_one_test(
   if (srpp->test_pat && srpp->test_pat[0]) {
     snprintf(test_base, sizeof(test_base), srpp->test_pat, cur_test);
     snprintf(test_src, sizeof(test_src), "%s/%s", test_dir, test_base);
+  }
+  if (pass_context && pass_context->index > 1) {
+    snprintf(test_src, sizeof(test_src), "%s", pass_context->input);
   }
   corr_base[0] = 0;
   corr_src[0] = 0;
@@ -4053,7 +4108,7 @@ run_one_test(
     }
   } else {
     /* copy the test */
-    mirror_file(agent, test_src, sizeof(test_src), mirror_dir);
+    if (!pass_context || pass_context->index == 1) mirror_file(agent, test_src, sizeof(test_src), mirror_dir);
     if (generic_copy_file(0, NULL, test_src, "", copy_flag, check_dir, srpp->input_file, "") < 0) {
       append_msg_to_log(check_out_path, "failed to copy test file %s -> %s/%s",
                         test_src, check_dir, srpp->input_file);
@@ -4563,7 +4618,7 @@ run_one_test(
                                 working_dir, check_out_path,
                                 &tstinfo, pfd1[0], pfd2[1], cfd[1], task_GetPid(tsk), srp, cur_test, src_path,
                                 state->exec_user_serial,
-                                test_random_value);
+                                test_random_value, pass_context);
     if (!tsk_int) {
       append_msg_to_log(check_out_path, "interactor failed to start");
     }
@@ -4733,6 +4788,9 @@ run_one_test(
       goto check_failed;
     }
     int exitcode = task_ExitCode(tsk_int);
+    if (pass_context && pass_context->checker_controls_passes) {
+      exitcode = exitcode == 42 ? RUN_OK : exitcode == 43 ? RUN_WRONG_ANSWER_ERR : RUN_CHECK_FAILED;
+    }
     if (exitcode == 1) exitcode = RUN_WRONG_ANSWER_ERR;
     if (exitcode == 2) exitcode = RUN_PRESENTATION_ERR;
     if (exitcode == RUN_PRESENTATION_ERR && srpp->disable_pe > 0) {
@@ -4914,6 +4972,19 @@ run_one_test(
 
   if (tsk_int) {
     int exitcode = task_ExitCode(tsk_int);
+    if (pass_context && pass_context->checker_controls_passes) {
+      run_pass_feedback(pass_context, check_out_path);
+      if (exitcode == 42) {
+        status = run_pass_finish(pass_context, check_out_path);
+        if (status == RUN_OK) {
+          int score = cur_test > 0 && cur_test < test_score_count ? test_score_val[cur_test] : srpp->test_score;
+          cur_info->score = score > 0 ? score : 0;
+        }
+      } else {
+        status = exitcode == 43 ? RUN_WRONG_ANSWER_ERR : RUN_CHECK_FAILED;
+      }
+      goto read_checker_output;
+    }
     if (exitcode == 1) exitcode = RUN_WRONG_ANSWER_ERR;
     if (exitcode == 2) exitcode = RUN_PRESENTATION_ERR;
     if (!exitcode) {
@@ -4958,7 +5029,7 @@ run_checker:;
 
   if (!output_path_to_check) {
     output_path_to_check = srpp->output_file;
-    if (interactor_cmd) {
+    if (interactor_cmd || (pass_context && pass_context->checker_controls_passes)) {
       output_path_to_check = output_path;
     }
   }
@@ -4973,14 +5044,24 @@ run_checker:;
     check_cmd = local_check_cmd;
   }
 
+  if (pass_context && pass_context->index == 1) {
+    snprintf(pass_context->original, sizeof(pass_context->original), "%s", test_src);
+  }
+  if (pass_context && !pass_context->checker_controls_passes && pass_context->index < pass_context->count) {
+    snprintf(pass_context->input, sizeof(pass_context->input), "%s/input-%d", pass_context->dir, pass_context->index + 1);
+    status = run_pass_copy(output_path, pass_context->input, pass_context->file_limit) < 0 ? RUN_CHECK_FAILED : RUN_OK;
+    if (status == RUN_OK) pass_context->more = 1;
+    else append_msg_to_log(check_out_path, "cannot preserve the intermediate output (limit %lld bytes)", pass_context->file_limit);
+    goto read_checker_output;
+  }
   status = invoke_checker(srp, cur_test, cur_info,
-                          check_cmd, test_src, output_path_to_check,
+                          check_cmd, pass_context && !pass_context->checker_controls_passes ? pass_context->original : test_src, output_path_to_check,
                           corr_src, info_src, tgzdir_src,
                           working_dir, score_out_path, check_out_path,
                           check_dir, &tstinfo, test_score_count, test_score_val,
                           0, src_path,
                           state->exec_user_serial,
-                          test_random_value);
+                          test_random_value, pass_context);
   if (must_fail_flag) {
     if (status == RUN_OK) {
       status = RUN_WRONG_ANSWER_ERR;
@@ -5039,6 +5120,7 @@ cleanup:;
     clean_up_executed = 1;
   }
 
+  if (pass_context) run_pass_save(pass_context, test_src, output_path, error_path, check_out_path);
   cur_info->status = status;
   if (pfd1[0] >= 0) close(pfd1[0]);
   if (pfd1[1] >= 0) close(pfd1[1]);
@@ -5078,31 +5160,40 @@ init_testinfo_vector(struct run_test_info_vector *tv)
 }
 
 static void
+free_run_test_info(struct run_test_info *ti)
+{
+  xfree(ti->args);
+  xfree(ti->comment);
+  xfree(ti->team_comment);
+  xfree(ti->exit_comment);
+  xfree(ti->program_stats_str);
+  xfree(ti->interactor_stats_str);
+  xfree(ti->checker_stats_str);
+  xfree(ti->checker_token);
+  xfree(ti->input.data);
+  xfree(ti->output.data);
+  xfree(ti->correct.data);
+  xfree(ti->error.data);
+  xfree(ti->chk_out.data);
+  xfree(ti->test_checker.data);
+  memset(ti, 0, sizeof(*ti));
+}
+
+static void
 free_testinfo_vector(struct run_test_info_vector *tv)
 {
   if (tv == NULL || tv->size <= 0 || tv->data == NULL) return;
 
   for (int i = 0; i < tv->size; ++i) {
     struct run_test_info *ti = &tv->data[i];
-    xfree(ti->args);
-    xfree(ti->comment);
-    xfree(ti->team_comment);
-    xfree(ti->exit_comment);
-    xfree(ti->program_stats_str);
-    xfree(ti->interactor_stats_str);
-    xfree(ti->checker_stats_str);
-    xfree(ti->checker_token);
-    xfree(ti->input.data);
-    xfree(ti->output.data);
-    xfree(ti->correct.data);
-    xfree(ti->error.data);
-    xfree(ti->chk_out.data);
-    xfree(ti->test_checker.data);
+    free_run_test_info(ti);
   }
   memset(tv->data, 0, sizeof(tv->data[0]) * tv->size);
   xfree(tv->data);
   memset(tv, 0, sizeof(*tv));
 }
+
+#include "run_multipass.inc.c"
 
 static int
 invoke_prepare_cmd(
@@ -5345,7 +5436,7 @@ check_output_only(
                           corr_src, NULL, NULL,
                           global->run_work_dir, score_out_path, check_out_path,
                           global->run_work_dir, NULL, 0, NULL, 1, NULL,
-                          exec_user_serial, 0);
+                          exec_user_serial, 0, NULL);
 
   cur_info->status = status;
   cur_info->max_score = srpp->full_score;
@@ -5652,6 +5743,20 @@ run_tests(
 
   init_testinfo_vector(&tests);
   messages_path[0] = 0;
+  if (!user_input_mode) {
+    unsigned long long mask = 0;
+    int count = srpp->run_count > 0 ? srpp->run_count : 1;
+    const unsigned char *protocol = srpp->checker_protocol;
+    if (srpp->run_count < 0 || count > 64
+        || (protocol && protocol[0] && strcmp(protocol, "ejudge") && strcmp(protocol, "polygon")
+            && strcmp(protocol, "testlib") && strcmp(protocol, "multipass"))
+        || run_pass_mask(srpp, count, &mask) < 0
+        || ((count > 1 || (protocol && !strcmp(protocol, "multipass"))) && srpp->type_val != 0)) {
+      additional_comment = xstrdup("Invalid multi-pass configuration");
+      goto check_failed;
+    }
+  }
+
 
   /*
   if (srpp->max_vm_size == (size_t) -1L) srpp->max_vm_size = 0;

@@ -1,4 +1,5 @@
 dnl Copyright (C) 2004-2026 Alexander Chernov <cher@ejudge.ru>
+dnl Modified by Artem Mirijanyan.
 
 AC_INIT([ejudge],[3])
 AC_PREREQ([2.71])
@@ -84,6 +85,10 @@ AC_ARG_ENABLE([preserve-scripts],AS_HELP_STRING([--enable-preserve-scripts],[do 
 AC_ARG_ENABLE([lang-config-dir],AS_HELP_STRING([--enable-lang-config-dir],[install language config scripts into specified directory]),[ac_cv_lang_config_dir="${enableval}"],[ac_cv_lang_config_dir=])
 
 AC_ARG_ENABLE([libmongoc],AS_HELP_STRING([--enable-libmongoc],[enable libmongoc mongo client library]),[ac_cv_enable_libmongoc="${enableval}"],[ac_cv_enable_libmongoc=])
+
+AC_ARG_ENABLE([totp],AS_HELP_STRING([--enable-totp],[enable TOTP authentication with OpenSSL (default: auto)]),[ac_cv_enable_totp="${enableval}"],[ac_cv_enable_totp=auto])
+
+AC_ARG_ENABLE([totp-qr],AS_HELP_STRING([--enable-totp-qr],[enable local TOTP QR codes with libqrencode (default: auto)]),[ac_cv_enable_totp_qr="${enableval}"],[ac_cv_enable_totp_qr=auto])
 
 AC_ARG_WITH([rest],AS_HELP_STRING([--with-rest],[enable RESTful API]),[ac_cv_rest="$withval"])
 
@@ -413,6 +418,48 @@ AC_CHECK_LIB([lzma],[lzma_version_string],[ac_cv_has_lib_liblzma=-llzma],[ac_cv_
 dnl check hiredis redis client library
 AC_CHECK_HEADER([hiredis/hiredis.h],[ac_cv_has_hiredis=1],[ac_cv_has_hiredis=0])
 AC_CHECK_LIB([hiredis],[redisConnectWithTimeout],[ac_cv_has_lib_hiredis=-lhiredis],[ac_cv_has_lib_hiredis=])
+
+dnl check optional TOTP cryptography
+case "${ac_cv_enable_totp}" in
+  yes|no|auto) ;;
+  *) AC_MSG_FAILURE([invalid value for --enable-totp]) ;;
+esac
+ac_cv_totp_libs=
+if [[ x"${ac_cv_enable_totp}" != xno ]]
+then
+  AC_CHECK_HEADER([openssl/evp.h],[ac_cv_totp_header=1],[ac_cv_totp_header=0])
+  AC_CHECK_LIB([crypto],[EVP_aes_256_gcm],[ac_cv_totp_crypto=1],[ac_cv_totp_crypto=0])
+  if [[ x"${ac_cv_totp_header}" = x1 -a x"${ac_cv_totp_crypto}" = x1 ]]
+  then
+    ac_cv_totp_libs=-lcrypto
+    AC_DEFINE(CONF_ENABLE_TOTP,1)
+  elif [[ x"${ac_cv_enable_totp}" = xyes ]]
+  then
+    AC_MSG_FAILURE([TOTP requires OpenSSL development headers and libcrypto])
+  fi
+fi
+AC_SUBST(ac_cv_totp_libs)
+
+case "${ac_cv_enable_totp_qr}" in
+  yes|no|auto) ;;
+  *) AC_MSG_FAILURE([invalid value for --enable-totp-qr]) ;;
+esac
+ac_cv_totp_qr_libs=
+if [[ x"${ac_cv_enable_totp_qr}" != xno -a x"${ac_cv_totp_libs}" != x ]]
+then
+  AC_CHECK_HEADER([qrencode.h],[ac_cv_totp_qr_header=1],[ac_cv_totp_qr_header=0])
+  AC_CHECK_LIB([qrencode],[QRcode_encodeString8bit],[ac_cv_totp_qr_library=1],[ac_cv_totp_qr_library=0])
+  if [[ x"${ac_cv_totp_qr_header}" = x1 -a x"${ac_cv_totp_qr_library}" = x1 ]]
+  then
+    ac_cv_totp_qr_libs=-lqrencode
+    AC_DEFINE(CONF_ENABLE_TOTP_QR,1)
+  fi
+fi
+if [[ x"${ac_cv_enable_totp_qr}" = xyes -a x"${ac_cv_totp_qr_libs}" = x ]]
+then
+  AC_MSG_FAILURE([TOTP QR codes require enabled TOTP and libqrencode development files])
+fi
+AC_SUBST(ac_cv_totp_qr_libs)
 
 dnl check libcurl library
 AC_CHECK_HEADER([curl/curl.h],[ac_cv_has_libcurl=1],[ac_cv_has_libcurl=0])
@@ -1549,7 +1596,7 @@ then
   AC_DEFINE(HAVE_LIBMONGO_CLIENT, 1)
 fi
 
-AC_CONFIG_HEADERS([config.h])
+AC_CONFIG_HEADERS([config.h include/ejudge/config.h:config.h.in])
 
 AC_CONFIG_SUBDIRS([libdwarf])
 
@@ -1558,8 +1605,6 @@ AC_CONFIG_SUBDIRS([libbacktrace])
 AC_CONFIG_FILES([Makefile extra/Makefile extra/captest/Makefile checkers/Makefile scripts/Makefile ejudge-config.v scripts/festival plugins/common-mysql/Makefile plugins/userlist-mysql/Makefile plugins/clardb-mysql/Makefile plugins/rundb-mysql/Makefile plugins/common-mongo/Makefile plugins/xuser-mongo/Makefile style/ejudge-upgrade-web cfront/Makefile reuse/Makefile csp/contests/Makefile csp/super-server/Makefile csp_header.make plugins/telegram/Makefile plugins/avatar-mongo/Makefile plugins/status-mongo/Makefile plugins/status-mysql/Makefile plugins/auth-google/Makefile plugins/auth-base/Makefile plugins/auth-vk/Makefile plugins/auth-fb/Makefile plugins/xuser-mysql/Makefile plugins/avatar-mysql/Makefile plugins/variant-mysql/Makefile plugins/storage-mysql/Makefile plugins/cache-mysql/Makefile plugins/submit-mysql/Makefile plugins/userprob-mysql/Makefile plugins/vcs-gitlab/Makefile plugins/auth-yandex/Makefile plugins/notify-redis/Makefile plugins/auth-oidc/Makefile plugins/notify-redis-streams/Makefile])
 AC_OUTPUT
 
-#cp -p config.h include/reuse
-cp -p config.h include/ejudge
 cp -p libdwarf/libdwarf/dwarf.h include/libdwarf-internal
 cp -p libdwarf/libdwarf/libdwarf.h include/libdwarf-internal
 

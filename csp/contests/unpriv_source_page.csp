@@ -42,6 +42,7 @@ ns_unpriv_parse_run_id(
   unsigned char *vcs_url = NULL;
   struct run_review review = {};
   struct md_content md_review = {};
+  unsigned char compare_source_url[1024], compare_status_url[1024];
 
   start_time = run_get_start_time(cs->runlog_state);
   stop_time = run_get_stop_time(cs->runlog_state, phr->user_id, cs->current_time);
@@ -148,7 +149,7 @@ ns_unpriv_parse_run_id(
 <%
   if (view_enabled) {
 %>
-    <pre class="line-numbers language-<s:v value="language_type" escape="no" />"><code><s:v value="run_text" /></code></pre>
+    <pre id="ej-run-source" data-run-id="<s:v value="run_id" />" data-user-id="<s:v value="phr->user_id" />" data-contest-id="<s:v value="phr->contest_id" />" data-vcs="<s:v value="(int) re.is_vcs" />" class="line-numbers language-<s:v value="language_type" escape="no" />"><code><s:v value="run_text" /></code></pre>
 <%
   }
 %>
@@ -161,6 +162,51 @@ ns_unpriv_parse_run_id(
     <s:param name="lang_id" value="re.lang_id" />
 </s:url>
 <p style="display: inline-block;"><s:a url="ResubmitUrl"><s:_>Resubmit</s:_></s:a>&nbsp;&nbsp;<s:a url="DownloadRunUrl"><s:_>Download run</s:_></s:a></p>
+
+<% if (view_enabled && !re.is_vcs) { %>
+<%
+  ns_url_unescaped(compare_source_url, sizeof(compare_source_url), phr, NEW_SRV_ACTION_VIEW_SOURCE, NULL);
+  ns_url_unescaped(compare_status_url, sizeof(compare_status_url), phr, NEW_SRV_ACTION_RUN_STATUS_JSON, NULL);
+%>
+<link rel="stylesheet" href="<s:config name="style-prefix" />source_compare.css" />
+<h3 id="ej-compare-heading"><s:_>Compare own submissions</s:_></h3>
+<form id="ej-source-compare" data-source-url="<s:v value="compare_source_url" />" data-status-url="<s:v value="compare_status_url" />"
+      data-user-id="<s:v value="phr->user_id" />" data-contest-id="<s:v value="phr->contest_id" />"
+      data-error="<s:_>Cannot compare these sources. Check run IDs and source access.</s:_>"
+      data-limit="<s:_>Sources are too large or too different for automatic alignment. Use the original source pages.</s:_>"
+      data-loading="<s:_>Loading sources...</s:_>">
+<datalist id="ej-compare-own-runs"><%
+  for (i = run_get_user_first_run_id(cs->runlog_state, phr->user_id); i >= 0;
+       i = run_get_user_next_run_id(cs->runlog_state, i)) {
+    struct run_entry other;
+    if (run_get_entry(cs->runlog_state, i, &other) < 0 || other.user_id != phr->user_id
+        || other.is_vcs || other.is_hidden || !run_is_normal_or_transient_status(other.status)) continue;
+    if (other.prob_id <= 0 || other.prob_id > cs->max_prob || !cs->probs[other.prob_id]) continue;
+    if (cs->probs[other.prob_id]->binary > 0) continue;
+    if (!serve_is_problem_started(cs, phr->user_id, cs->probs[other.prob_id], 0)) continue;
+    const struct section_language_data *other_lang = NULL;
+    if (other.lang_id > 0 && other.lang_id <= cs->max_lang) other_lang = cs->langs[other.lang_id];
+    if (other_lang && other_lang->binary > 0) continue;
+%><option value="<s:v value="i" />">#<s:v value="i" /> — <s:v value="cs->probs[other.prob_id]->short_name" /> — <% if (other_lang) { %><s:v value="other_lang->short_name" /><% } %></option><%
+  }
+%></datalist>
+<p><label><s:_>First run</s:_> <input type="number" name="first_run" list="ej-compare-own-runs" min="0" required="required" value="<s:v value="run_id" />" /></label>
+<label><s:_>Second run</s:_> <input type="number" name="second_run" list="ej-compare-own-runs" min="0" required="required" /></label>
+<button type="submit" disabled="disabled"><s:_>Compare</s:_></button></p>
+<select id="ej-compare-status-labels" hidden="hidden"><%
+  for (i = 0; i <= RUN_TRANSIENT_LAST; ++i) {
+    if (!run_is_normal_or_transient_status(i)) continue;
+%><option value="<s:v value="i" />"><s:v value="run_status_short_str(i)" /></option><% }
+%></select>
+</form>
+<noscript><p><s:_>Source comparison requires JavaScript. The original source view remains available.</s:_></p></noscript>
+<p id="ej-compare-message" role="status"></p>
+<dialog id="ej-compare-dialog" aria-labelledby="ej-compare-heading">
+<form method="dialog"><button type="submit"><s:_>Close comparison</s:_></button></form>
+<div id="ej-compare-result" class="ej-compare-result"></div>
+</dialog>
+<script src="<s:config name="style-prefix" />source_compare.js"></script>
+<% } %>
 
 <%
   int enable_view_request_button = 0;

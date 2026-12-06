@@ -3,7 +3,8 @@
 #ifndef __REUSE_C_VALUE_H__
 #define __REUSE_C_VALUE_H__
 
-/* Copyright (C) 2002-2024 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 2002-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or

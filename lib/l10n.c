@@ -1,6 +1,7 @@
 /* -*- mode: c -*- */
 
-/* Copyright (C) 2003-2016 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 2003-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify
@@ -292,6 +293,14 @@ l10n_unparse_locale(int n)
   if (n < 0 || n >= sizeof(locale_name_strs) / sizeof(locale_name_strs[0]))
     return 0;
   return locale_name_strs[n];
+}
+
+const unsigned char *
+l10n_get_locale_language(int locale_id)
+{
+  static const unsigned char * const languages[] = { "en_US", "ru_RU", "uk_UA", "kk_KZ" };
+  if (locale_id < 0 || locale_id >= sizeof(languages) / sizeof(languages[0])) return NULL;
+  return languages[locale_id];
 }
 
 const unsigned char *

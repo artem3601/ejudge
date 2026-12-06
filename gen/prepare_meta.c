@@ -1410,6 +1410,11 @@ static struct meta_info_item meta_info_section_problem_data_data[] =
   [CNTSPROB_var_xml_file_paths] = { CNTSPROB_var_xml_file_paths, 'x', XSIZE(struct section_problem_data, var_xml_file_paths), NULL, XOFFSET(struct section_problem_data, var_xml_file_paths) },
   [CNTSPROB_md_files] = { CNTSPROB_md_files, '?', XSIZE(struct section_problem_data, md_files), NULL, XOFFSET(struct section_problem_data, md_files) },
   [CNTSPROB_md_size] = { CNTSPROB_md_size, 'Z', XSIZE(struct section_problem_data, md_size), NULL, XOFFSET(struct section_problem_data, md_size) },
+  [CNTSPROB_run_count] = { CNTSPROB_run_count, 'i', XSIZE(struct section_problem_data, run_count), "run_count", XOFFSET(struct section_problem_data, run_count) },
+  [CNTSPROB_interactor_runs] = { CNTSPROB_interactor_runs, 's', XSIZE(struct section_problem_data, interactor_runs), "interactor_runs", XOFFSET(struct section_problem_data, interactor_runs) },
+  [CNTSPROB_checker_protocol] = { CNTSPROB_checker_protocol, 's', XSIZE(struct section_problem_data, checker_protocol), "checker_protocol", XOFFSET(struct section_problem_data, checker_protocol) },
+  [CNTSPROB_checker_args] = { CNTSPROB_checker_args, 'x', XSIZE(struct section_problem_data, checker_args), "checker_args", XOFFSET(struct section_problem_data, checker_args) },
+  [CNTSPROB_interactor_args] = { CNTSPROB_interactor_args, 'x', XSIZE(struct section_problem_data, interactor_args), "interactor_args", XOFFSET(struct section_problem_data, interactor_args) },
 };
 
 int cntsprob_get_type(int tag)
@@ -1853,6 +1858,15 @@ void cntsprob_copy(struct section_problem_data *dst, const struct section_proble
   // hidden xml
   // private md_files
   // private md_size
+  dst->run_count = src->run_count;
+  if (src->interactor_runs) {
+    dst->interactor_runs = strdup(src->interactor_runs);
+  }
+  if (src->checker_protocol) {
+    dst->checker_protocol = strdup(src->checker_protocol);
+  }
+  dst->checker_args = (typeof(dst->checker_args)) sarray_copy((char**) src->checker_args);
+  dst->interactor_args = (typeof(dst->interactor_args)) sarray_copy((char**) src->interactor_args);
 }
 
 void cntsprob_free(struct section_problem_data *ptr)
@@ -1987,6 +2001,10 @@ void cntsprob_free(struct section_problem_data *ptr)
   // hidden xml
   // private md_files
   // private md_size
+  free(ptr->interactor_runs);
+  free(ptr->checker_protocol);
+  sarray_free((char**) ptr->checker_args);
+  sarray_free((char**) ptr->interactor_args);
 }
 
 const struct meta_methods cntsprob_methods =

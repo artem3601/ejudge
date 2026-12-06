@@ -1,6 +1,7 @@
 /* -*- mode: c -*- */
 
-/* Copyright (C) 2007-2023 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 2007-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify
@@ -289,81 +290,11 @@ create_account(
 }
 
 static void
-cmd_login(
-        FILE *fout,
-        struct http_request_info *phr,
-        const struct contest_desc *cnts,
-        struct contest_extra *extra,
-        time_t cur_time)
+cmd_login_complete(FILE *fout, struct http_request_info *phr,
+                    const struct contest_desc *cnts, struct contest_extra *extra, time_t cur_time)
 {
-  const unsigned char *login = 0;
-  const unsigned char *password = 0;
-  int r, i;
+  int r, i, need_regform = 0;
   unsigned char urlbuf[1024];
-  int need_regform = 0;
-
-  if (hr_cgi_param(phr, "login", &login) <= 0) {
-    fprintf(phr->log_f, "login is invalid");
-    return error_page(fout, phr, NEW_SRV_ERR_INV_PARAM);
-  }
-  phr->login = xstrdup(login);
-  if (hr_cgi_param(phr, "password", &password) <= 0) {
-    fprintf(phr->log_f, "password is invalid");
-    return error_page(fout, phr, NEW_SRV_ERR_INV_PARAM);
-  }
-
-  // if neither login, nor password is not specified, just change the locale
-  if ((!login || !*login) && (!password || !*password)) {
-    snprintf(urlbuf, sizeof(urlbuf), "%s?contest_id=%d&locale_id=%d&action=%d",
-             phr->self_url, phr->contest_id, phr->locale_id,
-             NEW_SRV_ACTION_REG_LOGIN_PAGE);
-    ns_refresh_page_2(fout, phr->client_key, urlbuf);
-    return;
-  }
-
-  /* check password action is here */
-  if (ns_open_ul_connection(phr->fw_state) < 0)
-    return error_page(fout, phr, NEW_SRV_ERR_USERLIST_SERVER_DOWN);
-
-  if ((r = userlist_clnt_login(ul_conn, ULS_CHECK_USER,
-                               &phr->ip,
-                               0, /* cookie */
-                               phr->client_key,
-                               0, /* expire */
-                               phr->ssl_flag, phr->contest_id,
-                               phr->locale_id,
-                               0, /* pwd_special */
-                               0, /* is_ws */
-                               0, /* is_job */
-                               phr->login, password,
-                               &phr->user_id,
-                               &phr->session_id,
-                               &phr->client_key,
-                               &phr->name,
-                               NULL /* expire */,
-                               &phr->priv_level,
-                               &phr->reg_status,
-                               &phr->reg_flags)) < 0) {
-    switch (-r) {
-    case ULS_ERR_INVALID_LOGIN:
-    case ULS_ERR_INVALID_PASSWORD:
-    case ULS_ERR_BAD_CONTEST_ID:
-    case ULS_ERR_IP_NOT_ALLOWED:
-    case ULS_ERR_NO_PERMS:
-    case ULS_ERR_NOT_REGISTERED:
-    case ULS_ERR_CANNOT_PARTICIPATE:
-      fprintf(phr->log_f, "user_login failed: %s", userlist_strerror(-r));
-      return error_page(fout, phr, NEW_SRV_ERR_PERMISSION_DENIED);
-    case ULS_ERR_DISCONNECT:
-      return error_page(fout, phr, NEW_SRV_ERR_USERLIST_SERVER_DOWN);
-    case ULS_ERR_SIMPLE_REGISTERED:
-      return error_page(fout, phr, NEW_SRV_ERR_SIMPLE_REGISTERED);
-    default:
-      fprintf(phr->log_f, "user_login failed: %s", userlist_strerror(-r));
-      return error_page(fout, phr, NEW_SRV_ERR_INTERNAL);
-    }
-  }
-
   if (!cnts->disable_name) need_regform = 1;
   if (!cnts->disable_team_password) need_regform = 1;
   for (i = CONTEST_FIRST_FIELD; i < CONTEST_LAST_FIELD; i++)
@@ -402,6 +333,89 @@ cmd_login(
   snprintf(urlbuf, sizeof(urlbuf), "%s?SID=%llx", phr->self_url,
            phr->session_id);
   ns_refresh_page_2(fout, phr->client_key, urlbuf);
+}
+
+static void
+cmd_login(
+        FILE *fout,
+        struct http_request_info *phr,
+        const struct contest_desc *cnts,
+        struct contest_extra *extra,
+        time_t cur_time)
+{
+  const unsigned char *login = 0;
+  const unsigned char *password = 0;
+  int r;
+  unsigned char urlbuf[1024];
+
+  if (hr_cgi_param(phr, "login", &login) <= 0) {
+    fprintf(phr->log_f, "login is invalid");
+    return error_page(fout, phr, NEW_SRV_ERR_INV_PARAM);
+  }
+  phr->login = xstrdup(login);
+  if (hr_cgi_param(phr, "password", &password) <= 0) {
+    fprintf(phr->log_f, "password is invalid");
+    return error_page(fout, phr, NEW_SRV_ERR_INV_PARAM);
+  }
+
+  // if neither login, nor password is not specified, just change the locale
+  if ((!login || !*login) && (!password || !*password)) {
+    snprintf(urlbuf, sizeof(urlbuf), "%s?contest_id=%d&locale_id=%d&action=%d",
+             phr->self_url, phr->contest_id, phr->locale_id,
+             NEW_SRV_ACTION_REG_LOGIN_PAGE);
+    ns_refresh_page_2(fout, phr->client_key, urlbuf);
+    return;
+  }
+
+  /* check password action is here */
+  if (ns_open_ul_connection(phr->fw_state) < 0)
+    return error_page(fout, phr, NEW_SRV_ERR_USERLIST_SERVER_DOWN);
+
+  if (phr->config->totp_key_dir || phr->config->require_admin_totp) {
+    if (ns_totp_password_login(fout, phr, ULS_CHECK_USER, login, password, &r)) return;
+  } else {
+    r = userlist_clnt_login(ul_conn, ULS_CHECK_USER,
+                               &phr->ip,
+                               0, /* cookie */
+                               phr->client_key,
+                               0, /* expire */
+                               phr->ssl_flag, phr->contest_id,
+                               phr->locale_id,
+                               0, /* pwd_special */
+                               0, /* is_ws */
+                               0, /* is_job */
+                               phr->login, password,
+                               &phr->user_id,
+                               &phr->session_id,
+                               &phr->client_key,
+                               &phr->name,
+                               NULL /* expire */,
+                               &phr->priv_level,
+                               &phr->reg_status,
+                               &phr->reg_flags);
+  }
+  if (r < 0) {
+    switch (-r) {
+    case ULS_ERR_INVALID_LOGIN:
+    case ULS_ERR_INVALID_PASSWORD:
+    case ULS_ERR_BAD_CONTEST_ID:
+    case ULS_ERR_IP_NOT_ALLOWED:
+    case ULS_ERR_NO_PERMS:
+    case ULS_ERR_NOT_REGISTERED:
+    case ULS_ERR_CANNOT_PARTICIPATE:
+      fprintf(phr->log_f, "user_login failed: %s", userlist_strerror(-r));
+      return error_page(fout, phr, NEW_SRV_ERR_PERMISSION_DENIED);
+    case ULS_ERR_DISCONNECT:
+      return error_page(fout, phr, NEW_SRV_ERR_USERLIST_SERVER_DOWN);
+    case ULS_ERR_SIMPLE_REGISTERED:
+      return error_page(fout, phr, NEW_SRV_ERR_SIMPLE_REGISTERED);
+    default:
+      fprintf(phr->log_f, "user_login failed: %s", userlist_strerror(-r));
+      return error_page(fout, phr, NEW_SRV_ERR_INTERNAL);
+    }
+  }
+
+  cmd_login_complete(fout, phr, cnts, extra, cur_time);
 }
 
 typedef void (*reg_action_handler_func_t)(FILE *fout,
@@ -2474,8 +2488,7 @@ change_password(
     fprintf(log_f, "%s.\n", _("User database server is down"));
     goto done;
   }
-  r = userlist_clnt_set_passwd(ul_conn, ULS_PRIV_SET_REG_PASSWD,
-                               phr->user_id, phr->contest_id, 0, p0, p1, NULL);
+  r = ns_totp_set_passwd(phr, ULS_PRIV_SET_REG_PASSWD, p0, p1);
   if (r < 0) {
     ns_error(log_f, NEW_SRV_ERR_PWD_UPDATE_FAILED, userlist_strerror(-r));
     goto done;
@@ -3421,7 +3434,8 @@ do_reg_enter_contest_json(FILE *fout, struct http_request_info *phr, struct RegE
   in_c.recovery = 0;
   in_c.team_login = 0;
 
-  r = userlist_clnt_create_cookie(ul_conn, ULS_CREATE_COOKIE, &in_c, &out_c);
+  r = userlist_clnt_create_cookie_authenticated(ul_conn, ULS_CREATE_COOKIE, &in_c, &out_c,
+    &phr->ip, phr->ssl_flag, phr->session_id, phr->client_key);
   if (r < 0) {
     snprintf(resp->log_msg, sizeof(resp->log_msg), "CREATE_COOKIE failed: %s", userlist_strerror(-r));
     return -NEW_SRV_ERR_DATABASE_FAILED;
@@ -3961,6 +3975,19 @@ ns_register_pages(FILE *fout, struct http_request_info *phr)
     return reg_telegram_register(fout, phr);
   }
 
+  int totp_result = ns_totp_finish_login(fout, phr, 0, 0);
+  if (totp_result == 1) return;
+  if (totp_result == 2) {
+    if (contests_get(phr->contest_id, &cnts) < 0 || !cnts || cnts->closed
+        || !contests_check_register_ip_2(cnts, &phr->ip, phr->ssl_flag)) {
+      return error_page(fout, phr, NEW_SRV_ERR_PERMISSION_DENIED);
+    }
+    extra = ns_get_contest_extra(cnts, phr->config);
+    if (!extra) return error_page(fout, phr, NEW_SRV_ERR_INTERNAL);
+    cmd_login_complete(fout, phr, cnts, extra, time(NULL));
+    return;
+  }
+
   if (!phr->session_id) return anon_register_pages(fout, phr);
 
   snprintf(hid_buf, sizeof(hid_buf),
@@ -4057,6 +4084,15 @@ ns_register_pages(FILE *fout, struct http_request_info *phr)
     extra->contest_arm = html_armor_string_dup(cnts->name_en);
   } else {
     extra->contest_arm = html_armor_string_dup(cnts->name);
+  }
+
+  if (phr->action == NEW_SRV_ACTION_VIEW_SETTINGS) {
+    const unsigned char *enroll = NULL;
+    if (hr_cgi_param(phr, "totp_enroll", &enroll) != 0) {
+      if (!enroll || strcmp((const char *) enroll, "1")) return error_page(fout, phr, NEW_SRV_ERR_INV_PARAM);
+      ns_totp_enroll_page(fout, phr);
+      return;
+    }
   }
 
   if (phr->action <= 0 || phr->action >= NEW_SRV_ACTION_LAST) phr->action = NEW_SRV_ACTION_MAIN_PAGE;

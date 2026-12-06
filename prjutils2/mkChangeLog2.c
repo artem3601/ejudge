@@ -1,4 +1,5 @@
-/* Copyright (C) 2006-2016 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 2006-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  *  This program is free software; you can redistribute it and/or
@@ -352,7 +353,8 @@ static char const cvsid[] =
 "$Id$";
 static char const version[] = "1.0";
 static char const copyright[] =
-"Copyright (C) 1999-2006 Alexander Chernov <cher@ispras.ru>\n\n"
+"Copyright (C) 1999-2026 Alexander Chernov <cher@ispras.ru>\n"
+"Modified by Artem Mirijanyan.\n\n"
 "This is free software; see the source for copying conditions.  There is NO\n"
 "warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.";
 

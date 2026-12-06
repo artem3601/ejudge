@@ -4,7 +4,8 @@
 #ifndef __RCC_P2C_H__
 #define __RCC_P2C_H__
 
-/* Copyright (C) 2001 Alexander Chernov */
+/* Copyright (C) 2001-2026 Alexander Chernov */
+/* Modified by Artem Mirijanyan. */
 
 /*
  *  This library is free software; you can redistribute it and/or

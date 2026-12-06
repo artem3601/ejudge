@@ -3,7 +3,8 @@
 #ifndef __USERLIST_CLNT_H__
 #define __USERLIST_CLNT_H__
 
-/* Copyright (C) 2002-2023 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 2002-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify
@@ -543,5 +544,43 @@ userlist_clnt_api_key_request(
         int *p_out_count,
         struct userlist_api_key **p_out_api_keys,
         struct userlist_contest_info *p_cnts_info);
+
+struct userlist_pk_do_login;
+struct userlist_pk_totp_challenge;
+struct userlist_pk_totp_finish;
+int userlist_clnt_totp_begin(struct userlist_clnt *, int enroll,
+                            size_t primary_size, const void *primary,
+                            struct userlist_pk_totp_challenge *, struct UserlistGetCookieResult *);
+int userlist_clnt_totp_login(struct userlist_clnt *, int enroll,
+                            const struct userlist_pk_do_login *, const unsigned char *login,
+                            const unsigned char *password, struct userlist_pk_totp_challenge *,
+                            struct UserlistGetCookieResult *);
+int userlist_clnt_totp_finish(struct userlist_clnt *, const struct userlist_pk_totp_finish *,
+                             struct UserlistGetCookieResult *);
+
+int userlist_clnt_totp_watch(struct userlist_clnt *);
+
+int userlist_clnt_create_api_key_authenticated(struct userlist_clnt *, const ej_ip_t *, int ssl,
+                                              ej_cookie_t, ej_cookie_t, const struct userlist_api_key *,
+                                              int *, struct userlist_api_key **);
+
+struct userlist_pk_totp_control;
+struct userlist_pk_totp_status;
+int userlist_clnt_totp_control(struct userlist_clnt *, const struct userlist_pk_totp_control *,
+                              struct userlist_pk_totp_status *);
+
+int userlist_clnt_totp_enroll(struct userlist_clnt *, const ej_ip_t *, int ssl,
+                             ej_cookie_t, ej_cookie_t, const unsigned char *,
+                             struct userlist_pk_totp_challenge *);
+
+int userlist_clnt_create_cookie_authenticated(struct userlist_clnt *, int cmd,
+                                              const struct userlist_cookie *, struct userlist_cookie *,
+                                              const ej_ip_t *, int ssl, ej_cookie_t, ej_cookie_t);
+
+int userlist_clnt_set_passwd_authenticated(struct userlist_clnt *, int cmd,
+                                          int user_id, int contest_id, int admin_user_id,
+                                          const unsigned char *, const unsigned char *, const unsigned char *,
+                                          const ej_ip_t *, int ssl, ej_cookie_t, ej_cookie_t,
+                                          const unsigned char *code);
 
 #endif /* __USERLIST_CLNT_H__ */

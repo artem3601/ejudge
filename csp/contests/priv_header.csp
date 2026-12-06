@@ -3,6 +3,10 @@
 <meta http-equiv="Content-type" content='text/html; charset=<s:config name="charset" />' />
 <link rel="stylesheet" href='<s:config name="style-prefix" />priv.css' type="text/css" />
 <link rel="stylesheet" href='<s:config name="style-prefix" />ejudge3_ss.css' type="text/css" />
+<% if (phr->action == NEW_SRV_ACTION_JPLAG_PAGE) { %>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="stylesheet" href='<s:config name="style-prefix" />jplag.css' type="text/css" />
+<% } %>
 <script>
 MathJax = {
   chtml: {
@@ -19,7 +23,7 @@ MathJax = {
 <script type="text/javascript" charset="UTF-8" src="<s:config name="style-prefix"/>priv.js"></script>
 <title><s:v escape="false" value="ns_unparse_role(phr->role)" /><% if (phr->user_id > 0 || phr->contest_id > 0) { %> [<% if (phr->user_id > 0) { %><s:v checkExpr="" escape="false" value="phr->name_arm" /><% } else { %>?<% } %><% if (phr->contest_id > 0) { %>, <s:v value="phr->contest_id" /><% if (extra) { %>, <s:v checkExpr="" escape="false" value="extra->contest_arm" /><% } %><% } %>]<% } %>: <s:v escape="false" value="title" /></title>
 </head>
-<body>
+<body<% if (phr->action == NEW_SRV_ACTION_JPLAG_PAGE) { %> class="jplag-page"<% } %>>
 <div id="main-cont"><div id="container">
 <div id="header">
 <div id="logo"><img src='<s:config name="style-prefix" />logo3.png' alt="logo"/></div>

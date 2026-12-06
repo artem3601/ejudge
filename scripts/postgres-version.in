@@ -1,5 +1,6 @@
 #! /bin/bash
-# Copyright (c) 2023-2024 Alexander Chernov <cher@ejudge.ru>
+# Copyright (c) 2023-2026 Alexander Chernov <cher@ejudge.ru>
+# Modified by Artem Mirijanyan.
 
 prefix="@prefix@"
 exec_prefix="@exec_prefix@"

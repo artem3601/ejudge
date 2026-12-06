@@ -1,6 +1,7 @@
 /* -*- mode: c -*- */
 
-/* Copyright (C) 2008-2024 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 2008-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify
@@ -47,6 +48,7 @@
 #include "ejudge/cJSON.h"
 #include "ejudge/base64.h"
 #include "ejudge/userlist_proto.h"
+#include "ejudge/totp_html.h"
 
 #include "ejudge/xalloc.h"
 #include "ejudge/logger.h"
@@ -1240,4 +1242,22 @@ done:;
 
   *p_out_t = res_s; res_s = NULL;
   *p_out_z = res_z; res_z = 0;
+}
+
+int
+super_html_change_totp_required(struct http_request_info *phr, int user_id, int required)
+{
+  if (!phr->session_id || user_id <= 0 || (required != 0 && required != 1)
+      || !totp_check_origin(phr->ssl_flag, hr_getenv(phr, "REQUEST_METHOD"), hr_getenv(phr, "HTTP_HOST"),
+                            hr_getenv(phr, "HTTP_ORIGIN"), hr_getenv(phr, "HTTP_SEC_FETCH_SITE"))) {
+    return -SSERV_ERR_PERM_DENIED;
+  }
+  struct userlist_pk_totp_control request = {
+    .request_id = ULS_TOTP_REQUIRE, .user_id = user_id, .required = required,
+    .cookie = phr->session_id, .client_key = phr->client_key,
+  };
+  int result = userlist_clnt_totp_control(phr->userlist_clnt, &request, NULL);
+  if (result == ULS_OK) return 0;
+  if (result == -ULS_ERR_NO_PERMS) return -SSERV_ERR_PERM_DENIED;
+  return -SSERV_ERR_DB_ERROR;
 }

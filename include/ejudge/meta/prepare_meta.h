@@ -594,6 +594,11 @@ enum
   CNTSPROB_var_xml_file_paths,
   CNTSPROB_md_files,
   CNTSPROB_md_size,
+  CNTSPROB_run_count,
+  CNTSPROB_interactor_runs,
+  CNTSPROB_checker_protocol,
+  CNTSPROB_checker_args,
+  CNTSPROB_interactor_args,
 
   CNTSPROB_LAST_FIELD,
 };

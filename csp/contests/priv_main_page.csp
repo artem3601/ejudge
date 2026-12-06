@@ -1,5 +1,8 @@
 <%
 %><%@include "priv_includes.csp"
+%><%
+#include "ejudge/userlist_clnt.h"
+#include "ejudge/userlist_proto.h"
 %><%@set getter_name = "csp_get_priv_main_page"
 %><%@set ac_prefix = "NEW_SRV_ACTION_"
 %><%@set err_prefix = "NEW_SRV_ERR_"
@@ -91,6 +94,9 @@
     <li><s:a ac="view-users-new-page"><s:_>Regular users</s:_></s:a></li>
     <li><s:a ac="user-run-headers-page"><s:_>User run headers</s:_></s:a></li>
     <li><s:a ac="standings"><s:_>Standings</s:_></s:a></li>
+<% if (phr->role == USER_ROLE_ADMIN && phr->config->jplag_jar_path && opcaps_check(phr->caps, OPCAP_DUMP_RUNS) >= 0) { %>
+    <li><s:a ac="jplag-page"><s:_>Antiplagiat</s:_></s:a></li>
+<% } %>
 <%
   if (phr->role == USER_ROLE_ADMIN) {
 %>
@@ -647,6 +653,24 @@
 <tr><td><s:_>Old password</s:_>:</td><td><input type="password" name="oldpasswd" size="16"/></td></tr>
 <tr><td><s:_>New password</s:_>:</td><td><input type="password" name="newpasswd1" size="16"/></td></tr>
 <tr><td><s:_>Retype new password</s:_>:</td><td><input type="password" name="newpasswd2" size="16"/></td></tr>
+<%
+#if CONF_ENABLE_TOTP - 0 == 1
+  if (phr->config->totp_key_dir || phr->config->require_admin_totp) {
+    struct userlist_pk_totp_control request = {
+      .request_id = ULS_TOTP_STATUS, .user_id = phr->user_id,
+      .cookie = phr->session_id, .client_key = phr->client_key,
+    };
+    struct userlist_pk_totp_status status = {};
+    if (ns_open_ul_connection(phr->fw_state) >= 0
+        && userlist_clnt_totp_control(ul_conn, &request, &status) == ULS_TOTP_STATUS_DATA
+        && status.enabled) {
+%>
+<tr><td><s:_>Authenticator code</s:_>:</td><td><input type="text" name="totp_code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" size="8" required="required" /> <s:_>Use a fresh code; a code already used to sign in cannot be reused.</s:_></td></tr>
+<%
+    }
+  }
+#endif
+%>
 <tr><td colspan="2"><s:submit ac="change-password" /></td></tr>
 </table></s:form>
 

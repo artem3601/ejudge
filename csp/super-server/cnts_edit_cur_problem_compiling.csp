@@ -11,6 +11,12 @@
         <%@expand MENU_TEXTFIELD_WITH_DEFAULT "source_header" "compiling" "Source header file" "250" %>
         <%@expand MENU_TEXTFIELD_WITH_DEFAULT "source_footer" "compiling" "Source footer file" "250" %>
 
+        <%@expand MENU_TEXTFIELD_WITH_DEFAULT "custom_compile_cmd" "compiling" "Grader compile command" "250" %>
+
+        <%@expand MENU_TEXTFIELD_WITH_DEFAULT "extra_src_dir" "compiling" "Grader source directory" "250" %>
+
+        <%@expand MENU_TEXTFIELD_WITH_DEFAULT "custom_lang_name" "compiling" "Grader language name" "250" %>
+
     </s:form>
 </div>
 
@@ -66,6 +72,15 @@ function popupCompilingDialog(e, skipField)
     <%@expand CLEAR_TEXTFIELD_WITH_DEFAULT "source_header" %>
     <%@expand CLEAR_TEXTFIELD_WITH_DEFAULT "source_footer" %>
 
+    <%@expand COPY_TEXTFIELD_WITH_DEFAULT "custom_compile_cmd" "!prob->custom_compile_cmd" %>
+    <%@expand CLEAR_TEXTFIELD_WITH_DEFAULT "custom_compile_cmd" %>
+
+    <%@expand COPY_TEXTFIELD_WITH_DEFAULT "extra_src_dir" "!prob->extra_src_dir" %>
+    <%@expand CLEAR_TEXTFIELD_WITH_DEFAULT "extra_src_dir" %>
+
+    <%@expand COPY_TEXTFIELD_WITH_DEFAULT "custom_lang_name" "!prob->custom_lang_name" %>
+    <%@expand CLEAR_TEXTFIELD_WITH_DEFAULT "custom_lang_name" %>
+
     if (e) e.stopPropagation();
     compilingDialogOnChange();
     $("#CompilingDialogDiv").dialog('open');
@@ -73,6 +88,9 @@ function popupCompilingDialog(e, skipField)
 
 function compilingDialogOnChange(field)
 {
+    <%@expand ONCHANGE_WITH_DEFAULT "custom_lang_name" %>
+    <%@expand ONCHANGE_WITH_DEFAULT "extra_src_dir" %>
+    <%@expand ONCHANGE_WITH_DEFAULT "custom_compile_cmd" %>
     <%@expand ONCHANGE_WITH_DEFAULT "style_checker_cmd" %>
 
     $("#edit-lang_compiler_env-div").toggle(<s:v type="jsbool" value="prob_id > 0" />);

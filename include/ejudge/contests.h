@@ -3,7 +3,8 @@
 #ifndef __CONTESTS_H__
 #define __CONTESTS_H__
 
-/* Copyright (C) 2002-2025 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 2002-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify
@@ -201,6 +202,7 @@ enum
     CONTEST_A_ENABLE_SPECIAL_FLOW,
     CONTEST_A_ENABLE_USER_FINISH,
     CONTEST_A_DISABLE_USER_FINISH,
+    CONTEST_A_ENABLE_TEAM_NAME_SETUP,
 
     CONTEST_LAST_ATTR
   };
@@ -459,6 +461,7 @@ struct contest_desc
 
   time_t last_check_time META_ATTRIB((meta_hidden));
   time_t last_file_time META_ATTRIB((meta_hidden));
+  ejbytebool_t enable_team_name_setup;
 };
 
 struct contest_list

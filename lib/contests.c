@@ -1,6 +1,7 @@
 /* -*- mode: c -*- */
 
-/* Copyright (C) 2002-2025 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 2002-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify
@@ -190,6 +191,7 @@ const int contests_attr_to_meta_map[CONTEST_LAST_ATTR] =
   [CONTEST_A_ENABLE_SPECIAL_FLOW] = CNTS_enable_special_flow,
   [CONTEST_A_ENABLE_USER_FINISH] = CNTS_enable_user_finish,
   [CONTEST_A_DISABLE_USER_FINISH] = CNTS_disable_user_finish,
+  [CONTEST_A_ENABLE_TEAM_NAME_SETUP] = CNTS_enable_team_name_setup,
 };
 
 char const * const contests_elem_map[] =
@@ -356,6 +358,7 @@ char const * const contests_attr_map[] =
   "enable_special_flow",
   "enable_user_finish",
   "disable_user_finish",
+  "enable_team_name_setup",
 
   0
 };
@@ -905,6 +908,7 @@ static const unsigned char contest_bool_attr_set[CONTEST_LAST_ATTR] =
   [CONTEST_A_ENABLE_SPECIAL_FLOW] = 1,
   [CONTEST_A_ENABLE_USER_FINISH] = 1,
   [CONTEST_A_DISABLE_USER_FINISH] = 1,
+  [CONTEST_A_ENABLE_TEAM_NAME_SETUP] = 1,
 };
 
 static void

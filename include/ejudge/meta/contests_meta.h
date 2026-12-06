@@ -135,6 +135,7 @@ enum
   CNTS_oauth_rules,
   CNTS_user_contest_num,
   CNTS_default_locale_num,
+  CNTS_enable_team_name_setup,
 
   CNTS_LAST_FIELD,
 };

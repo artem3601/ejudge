@@ -1,6 +1,7 @@
 # -*- Makefile -*-
 
 # Copyright (C) 2002-2026 Alexander Chernov <cher@ejudge.ru> */
+# Modified by Artem Mirijanyan.
 
 # This program is free software; you can redistribute it and/or
 # modify it under the terms of the GNU Lesser General Public
@@ -58,6 +59,7 @@ USERLIST_CLNT_CFILES=\
  userlist_clnt/list_users.c\
  userlist_clnt/list_users_2.c\
  userlist_clnt/login.c\
+ userlist_clnt/totp.c\
  userlist_clnt/logout.c\
  userlist_clnt/lookup_cookie.c\
  userlist_clnt/lookup_user.c\
@@ -126,7 +128,23 @@ REUSE_CFILES=\
  reuse/reuse_xstrmerge2.c\
  reuse/reuse_xstrmerge3.c
 
+ifdef TOTP_LIBS
+TOTP_CFILES=lib/totp.c
+endif
+
+ifdef TOTP_QR_LIBS
+TOTP_QR_CFILES=lib/totp_qr.c
+endif
+
 COMMON_CFILES=\
+ $(TOTP_CFILES)\
+ $(TOTP_QR_CFILES)\
+ lib/totp_html.c\
+ lib/jplag.c\
+ lib/jplag_task.c\
+ lib/jplag_store.c\
+ lib/new_server_jplag.c\
+ lib/new_server_jplag_web.c\
  lib/agent_client_ssh.c\
  $(AGENT_CLIENT_WS_C)\
  lib/agent_common.c\
@@ -325,6 +343,7 @@ COMMON_CFILES=\
  lib/ulid.c\
  lib/unicode_width.c\
  lib/userlist.c\
+ lib/userlist_totp.c\
  lib/userlist_bin.c\
  lib/userlist_check.c\
  lib/userlist_proto.c\

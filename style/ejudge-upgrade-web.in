@@ -1,5 +1,6 @@
 #! /bin/bash
 # Copyright (c) 2008-2026 Alexander Chernov <cher@ejudge.ru>
+# Modified by Artem Mirijanyan.
 
 # This script upgrades the web installation of the ejudge system
 
@@ -20,7 +21,8 @@ cgi_suffix="@ac_cv_cgi_suffix@"
 
 write_help() {
     echo "ejudge-upgrade-web: ejudge web upgrade utility"
-    echo "Copyright (c) 2008-2024 Alexander Chernov <cher@ejudge.ru>"
+    echo "Copyright (c) 2008-2026 Alexander Chernov <cher@ejudge.ru>"
+    echo "Modified by Artem Mirijanyan."
     echo "usage: ejudge-upgrade-web [HTDOCROOT] [CGIBINDIR]"
     exit 0
 }

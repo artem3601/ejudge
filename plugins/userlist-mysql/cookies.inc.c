@@ -1,6 +1,7 @@
 /* -*- mode: c -*- */
 
-/* Copyright (C) 2008-2022 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 2008-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify
@@ -159,6 +160,7 @@ allocate_cookie_on_pool(
     c->team_login = in_c->team_login;
     c->is_ws = in_c->is_ws;
     c->is_job = in_c->is_job;
+    c->mfa_level = in_c->mfa_level;
 
     MOVE_TO_FRONT(cntr, cache->first, cache->last, prev, next);
     return c;
@@ -185,6 +187,7 @@ allocate_cookie_on_pool(
   c->team_login = in_c->team_login;
   c->is_ws = in_c->is_ws;
   c->is_job = in_c->is_job;
+  c->mfa_level = in_c->mfa_level;
 
   cntr->cookie = c;
   cache->count++;

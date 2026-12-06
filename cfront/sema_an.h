@@ -4,7 +4,8 @@
 #ifndef __SEMA_AN_H__
 #define __SEMA_AN_H__
 
-/* Copyright (C) 1999-2014 Alexander Chernov <cher@ejudge.ru > */
+/* Copyright (C) 1999-2026 Alexander Chernov <cher@ejudge.ru > */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or

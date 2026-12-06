@@ -1,5 +1,6 @@
 #! /bin/bash
 # Copyright (c) 2016-2026 Alexander Chernov <cher@ejudge.ru>
+# Modified by Artem Mirijanyan.
 
 # using EJUDGE_FLAGS we may pass additional flags
 

@@ -1,6 +1,7 @@
 # -*- Makefile -*-
 
 # Copyright (C) 2014-2026 Alexander Chernov <cher@ejudge.ru> */
+# Modified by Artem Mirijanyan.
 
 # This program is free software; you can redistribute it and/or
 # modify it under the terms of the GNU Lesser General Public
@@ -33,6 +34,7 @@ EXPAT_LIB=-lexpat
 
 TARGETDIR = ${libexecdir}/ejudge/csp/contests
 SOFILES = \
+ csp_unpriv_team_name_setup_page.so\
  csp_int_standings.so\
  csp_int_public_log.so\
  csp_priv_add_review_comment_action.so\
@@ -135,6 +137,8 @@ CFILES = $(SOFILES:.so=.c) I_priv_ip_users_page.c  I_priv_priv_users_page.c  I_p
 
 all : $(CFILES) $(SOFILES)
 
+csp_unpriv_team_name_setup_page.c : unpriv_team_name_setup_page.csp unpriv_includes.csp unpriv_stdvars.csp unpriv_header.csp unpriv_footer.csp
+
 install : all
 	#install -d "${DESTDIR}${TARGETDIR}"
 	#for i in ${SOFILES}; do install -m 0755 $$i "${DESTDIR}${TARGETDIR}"; done
@@ -228,7 +232,7 @@ csp_unpriv_contests_page.c : unpriv_contests_page.csp $(UNPRIV_DEPS)
 csp_unpriv_create_api_key.c : unpriv_create_api_key.csp $(UNPRIV_DEPS)
 csp_unpriv_delete_api_key.c : unpriv_delete_api_key.csp $(UNPRIV_DEPS)
 csp_unpriv_login_page.c : unpriv_login_page.csp $(UNPRIV_DEPS)
-csp_unpriv_main_page.c : unpriv_main_page.csp unpriv_main_clars.csp unpriv_main_clar_submit.csp unpriv_main_info.csp unpriv_main_runs.csp unpriv_main_run_submit.csp unpriv_main_settings.csp unpriv_main_startstop.csp unpriv_main_statements.csp unpriv_main_summary.csp $(UNPRIV_DEPS)
+csp_unpriv_main_page.c : unpriv_main_page.csp unpriv_main_clars.csp unpriv_main_clar_submit.csp unpriv_main_info.csp unpriv_main_runs.csp unpriv_main_run_submit.csp unpriv_main_settings.csp unpriv_main_startstop.csp unpriv_main_statements.csp unpriv_main_summary.csp account_totp_settings.csp $(UNPRIV_DEPS)
 csp_unpriv_oauth_login_1.c : unpriv_oauth_login_1.csp $(UNPRIV_DEPS)
 csp_unpriv_oauth_login_2.c : unpriv_oauth_login_2.csp $(UNPRIV_DEPS)
 csp_unpriv_oauth_login_3.c : unpriv_oauth_login_3.csp $(UNPRIV_DEPS)
@@ -256,7 +260,7 @@ csp_reg_create_page.c : reg_create_page.csp reg_includes.csp reg_stdvars.csp reg
 csp_reg_crop_avatar_page.c : reg_crop_avatar_page.csp reg_includes.csp reg_stdvars.csp reg_header_croppie.csp reg_separator.csp reg_footer.csp
 csp_reg_edit_page.c : reg_edit_page.csp reg_includes.csp reg_stdvars.csp reg_header.csp reg_separator.csp reg_footer.csp
 csp_reg_login_page.c : reg_login_page.csp reg_includes.csp reg_stdvars.csp reg_header.csp reg_separator.csp reg_footer.csp
-csp_reg_main_page.c : reg_main_page.csp reg_includes.csp reg_stdvars.csp reg_header.csp reg_separator.csp reg_main_settings.csp reg_footer.csp
+csp_reg_main_page.c : reg_main_page.csp reg_includes.csp reg_stdvars.csp reg_header.csp reg_separator.csp reg_main_settings.csp reg_footer.csp account_totp_settings.csp
 csp_reg_save_cropped_avatar_ajax.c : reg_save_cropped_avatar_ajax.csp reg_includes.csp reg_stdvars.csp
 
 csp_int_standings.c : int_standings.csp int_standings_cell.csp

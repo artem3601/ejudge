@@ -1,6 +1,7 @@
 /* -*- mode: c -*- */
 
-/* Copyright (C) 2002-2024 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 2002-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify
@@ -61,6 +62,12 @@ static unsigned char const * const error_map[] =
   _("user is simple_registered"),
   _("group with this name already exists"),
   _("invalid group id"),
+  _("too many API keys"),
+  _("TOTP authentication is required"),
+  _("TOTP authentication is unavailable"),
+  _("invalid or previously used TOTP code"),
+  _("TOTP login has expired"),
+  _("too many TOTP attempts"),
 
   0
 };
@@ -161,6 +168,14 @@ static const unsigned char * const requests[] =
   [ULS_PRIV_CREATE_COOKIE]        = "PRIV_CREATE_COOKIE",
   [ULS_COPY_ALL]                  = "COPY_ALL",
   [ULS_PRIV_CHECK_USER_2]         = "PRIV_CHECK_USER_2",
+  [ULS_TOTP_BEGIN]                = "TOTP_BEGIN",
+  [ULS_TOTP_FINISH]               = "TOTP_FINISH",
+  [ULS_TOTP_STATUS]               = "TOTP_STATUS",
+  [ULS_TOTP_REQUIRE]              = "TOTP_REQUIRE",
+  [ULS_TOTP_RESET]                = "TOTP_RESET",
+  [ULS_TOTP_WATCH]                = "TOTP_WATCH",
+  [ULS_TOTP_AUTHORIZED]           = "TOTP_AUTHORIZED",
+  [ULS_TOTP_ENROLL]               = "TOTP_ENROLL",
 
   NULL,
 };
@@ -171,8 +186,8 @@ userlist_str_to_request(const unsigned char *reqs)
   int i;
 
   if (!reqs) return -1;
-  for (i = 1; requests[i]; i++)
-    if (!strcmp(requests[i], reqs))
+  for (i = 1; i < ULS_LAST_CMD; i++)
+    if (requests[i] && !strcmp(requests[i], reqs))
       return i;
   return -1;
 }

@@ -4,7 +4,8 @@
 #ifndef __REUSE_INTEGRAL_H__
 #define __REUSE_INTEGRAL_H__
 
-/* Copyright (C) 2011-2014 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 2011-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This library is free software; you can redistribute it and/or

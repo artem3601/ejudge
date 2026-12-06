@@ -142,6 +142,7 @@ static struct meta_info_item meta_info_contest_desc_data[] =
   [CNTS_oauth_rules] = { CNTS_oauth_rules, '?', XSIZE(struct contest_desc, oauth_rules), "oauth_rules", XOFFSET(struct contest_desc, oauth_rules) },
   [CNTS_user_contest_num] = { CNTS_user_contest_num, 'i', XSIZE(struct contest_desc, user_contest_num), "user_contest_num", XOFFSET(struct contest_desc, user_contest_num) },
   [CNTS_default_locale_num] = { CNTS_default_locale_num, 'i', XSIZE(struct contest_desc, default_locale_num), "default_locale_num", XOFFSET(struct contest_desc, default_locale_num) },
+  [CNTS_enable_team_name_setup] = { CNTS_enable_team_name_setup, 'b', XSIZE(struct contest_desc, enable_team_name_setup), "enable_team_name_setup", XOFFSET(struct contest_desc, enable_team_name_setup) },
 };
 
 int contest_desc_get_type(int tag)
@@ -465,6 +466,7 @@ void contest_desc_copy(struct contest_desc *dst, const struct contest_desc *src)
   dst->default_locale_num = src->default_locale_num;
   // hidden last_check_time
   // hidden last_file_time
+  dst->enable_team_name_setup = src->enable_team_name_setup;
 }
 
 void contest_desc_free(struct contest_desc *ptr)

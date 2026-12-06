@@ -49,6 +49,9 @@ extern const unsigned char * const ss_reg_status_strs[];
     int reg_count = 0;
     int cookie_count = 0;
     struct userlist_cookie *cookie;
+    int can_view_totp = 0, can_change_totp = 0;
+    struct userlist_pk_totp_status totp_status = {};
+    int totp_result = -ULS_ERR_TOTP_UNAVAILABLE;
 
     const unsigned char *marked_str = NULL; // needed for users_top_menu.csp
 
@@ -74,6 +77,35 @@ extern const unsigned char * const ss_reg_status_strs[];
     } else if (ss_get_contest_caps(phr, cnts, &caps) < 0 || opcaps_check(caps, OPCAP_GET_USER) < 0) {
         FAIL(SSERV_ERR_PERM_DENIED);
     }
+
+    if (!(u = ss_get_user_info(phr, other_user_id, contest_id))) FAIL(SSERV_ERR_DB_ERROR);
+    ui = u->cnts0;
+#if CONF_ENABLE_TOTP - 0 == 1
+    can_view_totp = (phr->config->totp_key_dir || phr->config->require_admin_totp)
+        && opcaps_check(gcaps, OPCAP_GET_USER) >= 0;
+    if (can_view_totp) {
+        opcap_t target_caps = 0;
+        int capability = u->is_privileged || ejudge_cfg_opcaps_find(phr->config, u->login, &target_caps) >= 0
+            ? OPCAP_PRIV_EDIT_USER : OPCAP_EDIT_USER;
+        can_change_totp = opcaps_check(gcaps, capability) >= 0;
+    }
+    const unsigned char *required = NULL;
+    if (hr_cgi_param(phr, "totp_required", &required) != 0) {
+        if (!can_change_totp || !required || (strcmp(required, "0") && strcmp(required, "1"))) {
+            FAIL(SSERV_ERR_PERM_DENIED);
+        }
+        int result = super_html_change_totp_required(phr, other_user_id, required[0] - '0');
+        if (result < 0) FAIL(-result);
+        userlist_free(&u->b);
+        u = ss_get_user_info(phr, other_user_id, contest_id);
+        if (!u) FAIL(SSERV_ERR_DB_ERROR);
+        ui = u->cnts0;
+    }
+    if (can_view_totp) {
+        struct userlist_pk_totp_control request = { .request_id = ULS_TOTP_STATUS, .user_id = other_user_id };
+        totp_result = userlist_clnt_totp_control(phr->userlist_clnt, &request, &totp_status);
+    }
+#endif
 
     snprintf(subtitle_buf, sizeof(subtitle_buf), "Viewing user %d", other_user_id);
 %><%@include "header.csp"
@@ -193,9 +225,29 @@ var USERLIST_NC_NAME = <s:v value="userlist_nc_name" />;
 </script>
 
 <%
-    if (!(u = ss_get_user_info(phr, other_user_id, contest_id))) FAIL(SSERV_ERR_DB_ERROR);
-    ui = u->cnts0;
+
 %>
+
+<% if (can_view_totp) { %>
+<h2><s:_>Two-factor authentication</s:_></h2>
+<% if (totp_result != ULS_TOTP_STATUS_DATA) { %>
+<p><s:_>Authenticator settings are temporarily unavailable.</s:_></p>
+<% } else { %>
+<p><% if (totp_status.enabled) { %><s:_>Authenticator connected.</s:_><% } else { %><s:_>Authenticator not connected.</s:_><% } %></p>
+<p><s:_>Disabling the requirement keeps an already connected authenticator. Recovery is available only through the server console.</s:_></p>
+<% if (can_change_totp) { %>
+<s:form>
+<s:hidden name="other_user_id" />
+<s:hidden name="contest_id" checkExpr="> 0" />
+<s:hidden name="group_id" checkExpr="> 0" />
+<label><s:_>Require two-factor authentication</s:_>:
+<select name="totp_required">
+<option value="0"<% if (!totp_status.required) { %> selected="selected"<% } %>><s:_>No</s:_></option>
+<option value="1"<% if (totp_status.required) { %> selected="selected"<% } %>><s:_>Yes</s:_></option>
+</select></label>
+<s:submit ac="user-detail-page" label="Apply" />
+</s:form>
+<% } } } %>
 
 <s:form id="UserForm">
   <s:hidden name="other_user_id" />
@@ -787,5 +839,5 @@ var USERLIST_NC_NAME = <s:v value="userlist_nc_name" />;
 cleanup:
     l10n_resetlocale();
     html_armor_free(&ab);
-    userlist_free(&u->b);
+    if (u) userlist_free(&u->b);
 %>

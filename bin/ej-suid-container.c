@@ -1,6 +1,7 @@
 /* -*- mode: c; c-basic-offset: 4 -*- */
 
 /* Copyright (C) 2021-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify
@@ -14,7 +15,9 @@
  * GNU General Public License for more details.
  */
 
+#if defined __x86_64__
 #include <asm/unistd_64.h>
+#endif
 #include <sched.h>
 #include <stdio.h>
 #include <string.h>
@@ -107,12 +110,20 @@ static int cgroup_v2_detected = 0;
 
 static const char cgroup_v1_memory_default_path[] = "/sys/fs/cgroup/memory";
 static const char cgroup_v1_cpu_default_path[] = "/sys/fs/cgroup/cpu,cpuacct";
+static const char cgroup_v1_pids_default_path[] = "/sys/fs/cgroup/pids";
 static char cgroup_memory_base_path[PATH_MAX] = "/sys/fs/cgroup/memory";
 static char cgroup_cpu_base_path[PATH_MAX] = "/sys/fs/cgroup/cpu,cpuacct";
 static char cgroup_memory_path[PATH_MAX] = "";
 static char cgroup_cpu_path[PATH_MAX] = "";
 static char cgroup_memory_procs_path[PATH_MAX] = "";
 static char cgroup_cpu_procs_path[PATH_MAX] = "";
+static char cgroup_pids_path[PATH_MAX] = "";
+static char cgroup_pids_procs_path[PATH_MAX] = "";
+static pid_t cgroup_owner_pid;
+static int cgroup_unified_created;
+static int cgroup_cpu_created;
+static int cgroup_memory_created;
+static int cgroup_pids_created;
 
 static const char *program_name = "prog";
 static int response_fd = 2;
@@ -198,6 +209,9 @@ static long long limit_vm_size = -1;
 static long long limit_rss_size = -1;
 static long long limit_file_size = -1;
 static int limit_processes = 5;
+static int limit_processes_set = 0;
+static int limit_cgroup_processes = 0;
+static int limit_cpu_count = 0;
 static int limit_cpu_time_ms = DEFAULT_LIMIT_CPU_TIME_MS;
 static int limit_real_time_ms = 5000;
 
@@ -205,9 +219,37 @@ static char *start_program;
 static char **start_args;
 extern char **environ;
 
+static int kill_all(void);
+
+static void
+remove_cgroup(void)
+{
+    if (cgroup_owner_pid != getpid()) return;
+    int saved_errno = errno;
+    if (cgroup_pids_created && rmdir(cgroup_pids_path) < 0) {
+        fprintf(stderr, "failed to remove %s: %s\n", cgroup_pids_path, strerror(errno));
+    }
+    if (cgroup_memory_created && rmdir(cgroup_memory_path) < 0) {
+        fprintf(stderr, "failed to remove %s: %s\n", cgroup_memory_path, strerror(errno));
+    }
+    if (cgroup_cpu_created && rmdir(cgroup_cpu_path) < 0) {
+        fprintf(stderr, "failed to remove %s: %s\n", cgroup_cpu_path, strerror(errno));
+    }
+    if (cgroup_unified_created && rmdir(cgroup_unified_path) < 0) {
+        fprintf(stderr, "failed to remove %s: %s\n", cgroup_unified_path, strerror(errno));
+    }
+    cgroup_pids_created = 0;
+    cgroup_memory_created = 0;
+    cgroup_cpu_created = 0;
+    cgroup_unified_created = 0;
+    errno = saved_errno;
+}
+
 static void __attribute__((noreturn))
 fatal()
 {
+    kill_all();
+    remove_cgroup();
     if (log_f) {
         fclose(log_f); log_f = NULL;
     }
@@ -242,6 +284,8 @@ ffatal(const char *format, ...)
     va_end(args);
     fprintf(log_f, "%s: %s\n", program_name, buf);
 
+    kill_all();
+    remove_cgroup();
     if (log_f) {
         fclose(log_f); log_f = NULL;
     }
@@ -936,38 +980,88 @@ failed:
     return retval;
 }
 
-// kill all ejexec processes
+// kill only processes of this run when PID namespace teardown is unavailable
 static int
 kill_all(void)
 {
-    return 0;
-    /*
-     * this is not necessary if pid namespace is enabled:
-     * all the remaining processes are killed by the kernel anyway
-     * and more, this seems to break using of several instances
-     * of ej-suid-container on the same host
-     */
-#if 0
-    int pid = fork();
-    if (pid < 0) {
-        fprintf(stderr, "killing all processes: fork() failed: %s\n", strerror(errno));
-        return -1;
-    }
-    if (!pid) {
-        if (setuid(slave_uid) < 0) {
-            fprintf(stderr, "killing all processes: setuid() failed: %s\n", strerror(errno));
-            _exit(127);
+    if (enable_pid_ns || !enable_cgroup || !cgroup_name[0]) return 0;
+    if (cgroup_v2_detected ? !cgroup_unified_created : !cgroup_memory_created) return 0;
+    const char *base = cgroup_v2_detected ? cgroup_unified_path : cgroup_memory_path;
+    if (!*base) return 0;
+    char path[PATH_MAX];
+    if (cgroup_v2_detected) {
+        if (snprintf(path, sizeof(path), "%s/cgroup.kill", base) >= sizeof(path)) return -1;
+        int fd = open(path, O_WRONLY | O_CLOEXEC);
+        if (fd >= 0) {
+            int r = write(fd, "1", 1);
+            int saved_errno = errno;
+            close(fd);
+            errno = saved_errno;
+            if (r != 1) return -1;
+        } else if (errno != ENOENT) {
+            return -1;
         }
-        // will kill this process as well
-        kill(-1, SIGKILL);
-        _exit(0);
     }
-
-    // wait for any child remaining
-    while (wait(NULL) > 0) {}
-
-    return 0;
+    if (snprintf(path, sizeof(path), "%s/cgroup.procs", base) >= sizeof(path)) return -1;
+    char expected[PATH_MAX];
+    if (snprintf(expected, sizeof(expected), "/ejudge/%s", cgroup_name) >= sizeof(expected)) return -1;
+    const char *proc = cgroup_owner_pid == getpid() ? "/proc" : proc_path;
+    for (int attempt = 0; attempt < 100; ++attempt) {
+        FILE *f = fopen(path, "r");
+        if (!f) return errno == ENOENT ? 0 : -1;
+        long value;
+        int count = 0;
+        while (fscanf(f, "%ld", &value) == 1) {
+            if (value <= 0 || (pid_t) value != value) {
+                fclose(f);
+                return -1;
+            }
+            ++count;
+#if defined __NR_pidfd_open && defined __NR_pidfd_send_signal
+            int fd = syscall(__NR_pidfd_open, (pid_t) value, 0);
+            if (fd < 0) {
+                if (errno == ESRCH) continue;
+                fclose(f);
+                return -1;
+            }
+            char member_path[PATH_MAX];
+            if (snprintf(member_path, sizeof(member_path), "%s/%ld/cgroup", proc, value) >= sizeof(member_path)) {
+                close(fd);
+                fclose(f);
+                return -1;
+            }
+            FILE *member = fopen(member_path, "r");
+            int matches = 0;
+            if (member) {
+                char buf[PATH_MAX + 256];
+                while (fgets(buf, sizeof(buf), member)) {
+                    char *p = strrchr(buf, ':');
+                    if (!p) continue;
+                    p[strcspn(p, "\n")] = 0;
+                    if (!strcmp(p + 1, expected)) matches = 1;
+                }
+                fclose(member);
+            }
+            if (matches && syscall(__NR_pidfd_send_signal, fd, SIGKILL, NULL, 0) < 0 && errno != ESRCH) {
+                close(fd);
+                fclose(f);
+                return -1;
+            }
+            close(fd);
+#else
+            fclose(f);
+            errno = ENOSYS;
+            return -1;
 #endif
+        }
+        int failed = ferror(f);
+        fclose(f);
+        if (failed) return -1;
+        if (!count) return 0;
+        usleep(10000);
+    }
+    errno = EBUSY;
+    return -1;
 }
 
 struct process_info
@@ -1229,26 +1323,6 @@ scan_shm(int search_uid)
 }
 
 static void
-write_buf_to_file(const char *path, const char *buf, int len)
-{
-    int fd = open(path, O_WRONLY);
-    if (fd < 0) {
-        fprintf(stderr, "failed to open %s: %s\n", path, strerror(errno));
-        _exit(127);
-    }
-    int z;
-    errno = 0;
-    if ((z = write(fd, buf, len)) != len) {
-        fprintf(stderr, "failed to write to %s: %d, %s\n", path, z, strerror(errno));
-        _exit(127);
-    }
-    if (close(fd) < 0) {
-        fprintf(stderr, "failed to close %s: %s\n", path, strerror(errno));
-        _exit(127);
-    }
-}
-
-static void
 write_buf_to_file_fatal(const char *path, const char *buf, int len)
 {
     int fd = open(path, O_WRONLY);
@@ -1288,11 +1362,16 @@ enable_controllers(void)
 {
     write_buf_to_file_fatal("/sys/fs/cgroup/cgroup.subtree_control", "+cpu", 4);
     write_buf_to_file_fatal("/sys/fs/cgroup/ejudge/cgroup.subtree_control", "+cpu +memory", 12);
+    if (limit_cgroup_processes > 0) {
+        write_buf_to_file_fatal("/sys/fs/cgroup/cgroup.subtree_control", "+pids", 5);
+        write_buf_to_file_fatal("/sys/fs/cgroup/ejudge/cgroup.subtree_control", "+pids", 5);
+    }
 }
 
 static void
 create_cgroup(void)
 {
+    cgroup_owner_pid = getpid();
     // generate random cgroup name
     int rfd = open("/dev/urandom", O_RDONLY);
     if (rfd < 0) ffatal("cannot open /dev/urandom: %s", strerror(errno));
@@ -1310,15 +1389,14 @@ create_cgroup(void)
         if ((r = mkdir("/sys/fs/cgroup/ejudge", 0700)) < 0 && errno != EEXIST) {
             ffatal("cannot create directory /sys/fs/cgroup/ejudge: %s", strerror(errno));
         }
-        if (r >= 0) {
-            enable_controllers();
-        }
+        enable_controllers();
         if (snprintf(cgroup_unified_path, sizeof(cgroup_unified_path), "/sys/fs/cgroup/ejudge/%s", cgroup_name) >= sizeof(cgroup_unified_path)) {
             ffatal("invalid cgroup path");
         }
         if (mkdir(cgroup_unified_path, 0700) < 0) {
             ffatal("failed to create %s: %s", cgroup_unified_path, strerror(errno));
         }
+        cgroup_unified_created = 1;
     } else {
         if (snprintf(cgroup_cpu_path, sizeof(cgroup_cpu_path), "%s/ejudge", cgroup_v1_cpu_default_path) >= sizeof(cgroup_cpu_path)) {
             ffatal("invalid cgroup path");
@@ -1332,6 +1410,7 @@ create_cgroup(void)
         if (mkdir(cgroup_cpu_path, 0700) < 0) {
             ffatal("failed to create %s: %s", cgroup_cpu_path, strerror(errno));
         }
+        cgroup_cpu_created = 1;
         if (snprintf(cgroup_memory_path, sizeof(cgroup_memory_path), "%s/ejudge", cgroup_v1_memory_default_path) >= sizeof(cgroup_memory_path)) {
             ffatal("invalid cgroup path");
         }
@@ -1344,20 +1423,73 @@ create_cgroup(void)
         if (mkdir(cgroup_memory_path, 0700) < 0) {
             ffatal("failed to create %s: %s", cgroup_memory_path, strerror(errno));
         }
+        cgroup_memory_created = 1;
+        if (limit_cgroup_processes > 0) {
+            char path[PATH_MAX];
+            if (snprintf(path, sizeof(path), "%s/ejudge", cgroup_v1_pids_default_path) >= sizeof(path)) {
+                ffatal("invalid cgroup path");
+            }
+            if (mkdir(path, 0700) < 0 && errno != EEXIST) {
+                ffatal("cannot create directory %s: %s", path, strerror(errno));
+            }
+            if (snprintf(cgroup_pids_path, sizeof(cgroup_pids_path), "%s/ejudge/%s", cgroup_v1_pids_default_path, cgroup_name) >= sizeof(cgroup_pids_path)) {
+                ffatal("invalid cgroup path");
+            }
+            if (mkdir(cgroup_pids_path, 0700) < 0) {
+                ffatal("failed to create %s: %s", cgroup_pids_path, strerror(errno));
+            }
+            cgroup_pids_created = 1;
+            if (snprintf(cgroup_pids_procs_path, sizeof(cgroup_pids_procs_path), "%s/cgroup.procs", cgroup_pids_path) >= sizeof(cgroup_pids_procs_path)) {
+                ffatal("invalid cgroup path");
+            }
+        }
+    }
+    if (limit_cgroup_processes > 0) {
+        char path[PATH_MAX];
+        char buf[64];
+        const char *base = cgroup_v2_detected ? cgroup_unified_path : cgroup_pids_path;
+        if (snprintf(path, sizeof(path), "%s/pids.max", base) >= sizeof(path)) {
+            ffatal("invalid cgroup path");
+        }
+        int len = snprintf(buf, sizeof(buf), "%d", limit_cgroup_processes);
+        write_buf_to_file_fatal(path, buf, len);
+    }
+    if (limit_cpu_count > 0) {
+        char path[PATH_MAX], buf[64];
+        if (cgroup_v2_detected) {
+            if (snprintf(path, sizeof(path), "%s/cpu.max", cgroup_unified_path) >= sizeof(path)) {
+                ffatal("invalid cgroup path");
+            }
+            int len = snprintf(buf, sizeof(buf), "%d 100000", limit_cpu_count * 100000);
+            write_buf_to_file_fatal(path, buf, len);
+        } else {
+            if (snprintf(path, sizeof(path), "%s/cpu.cfs_period_us", cgroup_cpu_path) >= sizeof(path)) {
+                ffatal("invalid cgroup path");
+            }
+            write_buf_to_file_fatal(path, "100000", 6);
+            if (snprintf(path, sizeof(path), "%s/cpu.cfs_quota_us", cgroup_cpu_path) >= sizeof(path)) {
+                ffatal("invalid cgroup path");
+            }
+            int len = snprintf(buf, sizeof(buf), "%d", limit_cpu_count * 100000);
+            write_buf_to_file_fatal(path, buf, len);
+        }
     }
 }
 
 static void
-move_to_cgroup(void)
+move_to_cgroup(pid_t pid)
 {
     char buf[64];
-    int len = snprintf(buf, sizeof(buf), "%d", getpid());
+    int len = snprintf(buf, sizeof(buf), "%d", pid);
 
     if (cgroup_v2_detected) {
-        write_buf_to_file(cgroup_procs_path, buf, len);
+        write_buf_to_file_fatal(cgroup_procs_path, buf, len);
     } else {
-        write_buf_to_file(cgroup_memory_procs_path, buf, len);
-        write_buf_to_file(cgroup_cpu_procs_path, buf, len);
+        write_buf_to_file_fatal(cgroup_memory_procs_path, buf, len);
+        write_buf_to_file_fatal(cgroup_cpu_procs_path, buf, len);
+        if (limit_cgroup_processes > 0) {
+            write_buf_to_file_fatal(cgroup_pids_procs_path, buf, len);
+        }
     }
 }
 
@@ -1930,7 +2062,7 @@ apply_language_profiles(void)
         enable_proc = 1;
         limit_vm_size = -1;     // VM limit set by environment var
         limit_stack_size = 1024 * 1024; // 1M
-        limit_processes = 40;
+        if (!limit_processes_set) limit_processes = 40;
     } else if (!strcmp(language_name, "mcs") || !strcmp(language_name, "vbnc")
                || !strcmp(language_name, "pasabc-linux")) {
         enable_sys_fork = 1;
@@ -1953,7 +2085,7 @@ apply_language_profiles(void)
         enable_sys_execve = 1;
         enable_sys_memfd = 1;
         enable_proc = 1;
-        limit_processes = 40;
+        if (!limit_processes_set) limit_processes = 40;
         limit_stack_size = 1024 * 1024; // 1M
         if (limit_vm_size > 0 && limit_rss_size <= 0) {
             limit_rss_size = limit_vm_size;
@@ -1973,14 +2105,14 @@ apply_language_profiles(void)
         enable_sys_fork = 1;
         enable_sys_execve = 1;
         enable_proc = 1;
-        limit_processes = 20;
+        if (!limit_processes_set) limit_processes = 20;
         if (limit_vm_size > 0 && limit_rss_size <= 0) {
             limit_rss_size = limit_vm_size;
             limit_vm_size = -1;
         }
     } else if (!strcmp(language_name, "node")) {
         enable_sys_fork = 1;
-        limit_processes = 20;
+        if (!limit_processes_set) limit_processes = 20;
         limit_stack_size = 1024 * 1024; // 1M
         if (limit_vm_size > 0 && limit_rss_size <= 0) {
             limit_rss_size = limit_vm_size;
@@ -1989,7 +2121,7 @@ apply_language_profiles(void)
     } else if (!strcmp(language_name, "tsnode")) {
         enable_sys_fork = 1;
         enable_sys_execve = 1;
-        limit_processes = 50;
+        if (!limit_processes_set) limit_processes = 50;
         limit_stack_size = 1024 * 1024; // 1M
         if (limit_vm_size > 0 && limit_rss_size <= 0) {
             limit_rss_size = limit_vm_size;
@@ -2005,11 +2137,11 @@ apply_language_profiles(void)
         enable_sys = 1;
         enable_etc = 1;
         enable_net_ns = 0;
-        limit_processes = 20;
+        if (!limit_processes_set) limit_processes = 20;
     } else if (!strcmp(language_name, "ghc")) {
         enable_sys_fork = 1;
         enable_proc = 1;
-        limit_processes = 20;
+        if (!limit_processes_set) limit_processes = 20;
         limit_stack_size = 1024 * 1024; // 1M
     }
 }
@@ -2337,6 +2469,25 @@ main(int argc, char *argv[])
                 }
                 if (!v) v = -1;
                 limit_processes = v;
+                limit_processes_set = 1;
+                opt = eptr;
+            } else if (*opt == 'l' && opt[1] == 'P') {
+                char *eptr = NULL;
+                errno = 0;
+                long v = strtol(opt + 2, &eptr, 10);
+                if (errno || eptr == opt + 2 || v < 1 || v > 4096) {
+                    ffatal("invalid cgroup processes limit");
+                }
+                limit_cgroup_processes = v;
+                opt = eptr;
+            } else if (*opt == 'l' && opt[1] == 'q') {
+                char *eptr = NULL;
+                errno = 0;
+                long v = strtol(opt + 2, &eptr, 10);
+                if (errno || eptr == opt + 2 || v < 1 || v > 64) {
+                    ffatal("invalid CPU quota");
+                }
+                limit_cpu_count = v;
                 opt = eptr;
             } else if (*opt == 'l' && opt[1] == 't') {
                 char *eptr = NULL;
@@ -2417,6 +2568,9 @@ main(int argc, char *argv[])
         while (*p) *p++ = 0;
     }
 
+    if ((limit_cpu_count > 0 || limit_cgroup_processes > 0) && !enable_cgroup) {
+        ffatal("CPU quota and cgroup processes limit require cgroups");
+    }
     if (!limit_vm_set && limit_rss_size <= 0 && !enable_compile_mode) {
         limit_vm_size = DEFAULT_LIMIT_VM_SIZE;
     }
@@ -2444,10 +2598,11 @@ main(int argc, char *argv[])
         if (limit_cpu_time_ms == DEFAULT_LIMIT_CPU_TIME_MS) {
             limit_cpu_time_ms = 60000;
         }
-        limit_processes = 100;
+        if (!limit_processes_set) limit_processes = 100;
     }
 
     apply_language_profiles();
+    if (!limit_cgroup_processes) limit_cgroup_processes = limit_processes;
 
     if (enable_subdir_mode && working_dir && working_dir[0]) {
         working_dir_parent = strdup(working_dir);
@@ -2525,9 +2680,7 @@ main(int argc, char *argv[])
     int pid = syscall(__NR_clone, clone_flags, NULL, NULL, &tidptr);
     if (pid < 0) {
         change_ownership(primary_uid, primary_gid, slave_uid, NULL);
-        if (cgroup_unified_path[0]) rmdir(cgroup_unified_path);
-        if (cgroup_cpu_path[0]) rmdir(cgroup_cpu_path);
-        if (cgroup_memory_path[0]) rmdir(cgroup_memory_path);
+        remove_cgroup();
         ffatal("clone failed: %s", strerror(errno));
     }
 
@@ -2576,6 +2729,11 @@ main(int argc, char *argv[])
             set_cgroup_rss_limit();
         }
 
+        int start_pipe[2] = { -1, -1 };
+        if (enable_cgroup && pipe2(start_pipe, O_CLOEXEC) < 0) {
+            ffatal("failed to create start pipe: %s", strerror(errno));
+        }
+
         // we need another child, because this one has PID 1
         int pid2 = fork();
         if (pid2 < 0) {
@@ -2592,7 +2750,14 @@ main(int argc, char *argv[])
                 control_socket_fd = -1;
             }
             if (enable_cgroup) {
-                move_to_cgroup();
+                close(start_pipe[1]);
+                char buf;
+                int r;
+                do {
+                    r = read(start_pipe[0], &buf, 1);
+                } while (r < 0 && errno == EINTR);
+                close(start_pipe[0]);
+                if (r != 1 || buf != '1') _exit(127);
             }
             if (enable_pgroup) {
                 //setpgid(0, 0);
@@ -2734,6 +2899,17 @@ main(int argc, char *argv[])
             }
 
             _exit(127);
+        }
+
+        if (enable_cgroup) {
+            close(start_pipe[0]);
+            move_to_cgroup(pid2);
+            if (write(start_pipe[1], "1", 1) != 1) {
+                close(start_pipe[1]);
+                kill(pid2, SIGKILL);
+                ffatal("failed to start child: %s", strerror(errno));
+            }
+            close(start_pipe[1]);
         }
 
         // now the child process is already running,
@@ -2943,7 +3119,9 @@ main(int argc, char *argv[])
             orphaned_processes = count_processes();
         }
 
-        kill_all();
+        if (kill_all() < 0) {
+            ffatal("failed to terminate cgroup processes: %s", strerror(errno));
+        }
 
         int ipc_objects = 0;
         if (enable_ipc_count) {
@@ -3043,16 +3221,23 @@ main(int argc, char *argv[])
     control_socket_fd = -1;
 
     siginfo_t infop = {};
-    waitid(P_PID, pid, &infop, WEXITED);
+    int wait_result;
+    do {
+        wait_result = waitid(P_PID, pid, &infop, WEXITED);
+    } while (wait_result < 0 && errno == EINTR);
+    if (wait_result < 0) {
+        ffatal("waitid failed: %s", strerror(errno));
+    }
     if (bash_mode) {
         printf("bash finished\n");
         printf("parent: %d, %d\n", pid, tidptr);
     }
 
+    if (kill_all() < 0) {
+        ffatal("failed to terminate cgroup processes: %s", strerror(errno));
+    }
     change_ownership(primary_uid, primary_gid, slave_uid, NULL);
-    if (cgroup_unified_path[0]) rmdir(cgroup_unified_path);
-    if (cgroup_cpu_path[0]) rmdir(cgroup_cpu_path);
-    if (cgroup_memory_path[0]) rmdir(cgroup_memory_path);
+    remove_cgroup();
 
     if (infop.si_code == CLD_EXITED) {
         if (infop.si_status == 0 || infop.si_status == 1) _exit(infop.si_status);

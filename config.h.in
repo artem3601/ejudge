@@ -9,6 +9,12 @@
 /* whether internalization is enabled */
 #undef CONF_HAS_LIBINTL
 
+/* whether TOTP authentication with OpenSSL is available */
+#undef CONF_ENABLE_TOTP
+
+/* whether local TOTP QR generation is available */
+#undef CONF_ENABLE_TOTP_QR
+
 /* the installation prefix directory */
 #undef EJUDGE_PREFIX_DIR
 

@@ -4,7 +4,8 @@
 #ifndef __NEW_SERVER_MATCH_H__
 #define __NEW_SERVER_MATCH_H__
 
-/* Copyright (C) 2013 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 2013-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify

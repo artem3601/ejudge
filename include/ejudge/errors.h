@@ -1,7 +1,8 @@
 #ifndef __REUSE_ERRORS_H__
 #define __REUSE_ERRORS_H__
 
-/* Copyright (C) 1997-2024 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 1997-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 /* Created: Fri Jul 11 20:17:26 1997 by cher (Alexander Chernov) */
 
 /*

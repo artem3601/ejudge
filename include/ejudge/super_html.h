@@ -2,7 +2,8 @@
 #ifndef __SUPER_HTML_H__
 #define __SUPER_HTML_H__
 
-/* Copyright (C) 2004-2024 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 2004-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify
@@ -447,5 +448,7 @@ super_html_emit_json_result(
         unsigned err_id,
         const unsigned char *err_msg,
         struct cJSON *jr);
+
+int super_html_change_totp_required(struct http_request_info *, int user_id, int required);
 
 #endif /* __SUPER_HTML_H__ */

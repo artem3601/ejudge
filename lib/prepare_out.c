@@ -1,6 +1,7 @@
 /* -*- mode: c -*- */
 
 /* Copyright (C) 2005-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify
@@ -1537,6 +1538,8 @@ prepare_unparse_prob(
   if (prob->check_cmd && prob->check_cmd[0])
     fprintf(f, "check_cmd = \"%s\"\n", CARMOR(prob->check_cmd));
   do_xstr(f, &ab, "checker_env", prob->checker_env);
+  do_xstr(f, &ab, "checker_args", prob->checker_args);
+  do_xstr(f, &ab, "interactor_args", prob->interactor_args);
   if (prob->standard_valuer)
     fprintf(f, "standard_valuer = \"%s\"\n", CARMOR(prob->standard_valuer));
   if (prob->valuer_cmd)
@@ -1607,6 +1610,11 @@ prepare_unparse_prob(
     unparse_bool(f, "autoassign_variants", prob->autoassign_variants);
   }
 
+  if (prob->run_count >= 1) fprintf(f, "run_count = %d\n", prob->run_count);
+  if (prob->interactor_runs && prob->interactor_runs[0])
+    fprintf(f, "interactor_runs = \"%s\"\n", CARMOR(prob->interactor_runs));
+  if (prob->checker_protocol && prob->checker_protocol[0])
+    fprintf(f, "checker_protocol = \"%s\"\n", CARMOR(prob->checker_protocol));
   if (prob->max_user_run_count > 0) {
     fprintf(f, "max_user_run_count = %d\n", prob->max_user_run_count);
   }
@@ -2059,6 +2067,8 @@ prepare_unparse_actual_prob(
   if (!prob->standard_checker && (show_paths || (global && global->advanced_layout > 0)) && prob->check_cmd)
     fprintf(f, "check_cmd = \"%s\"\n", CARMOR(prob->check_cmd));
   do_xstr(f, &ab, "checker_env", prob->checker_env);
+  do_xstr(f, &ab, "checker_args", prob->checker_args);
+  do_xstr(f, &ab, "interactor_args", prob->interactor_args);
   if (prob->standard_valuer)
     fprintf(f, "standard_valuer = \"%s\"\n", CARMOR(prob->standard_valuer));
   if ((show_paths || (global && global->advanced_layout > 0)) && prob->valuer_cmd)
@@ -2207,6 +2217,11 @@ prepare_unparse_actual_prob(
     unparse_bool(f, "advance_to_next", prob->advance_to_next);
   if (prob->prev_runs_to_show > 0)
     fprintf(f, "prev_runs_to_show = %d\n", prob->prev_runs_to_show);
+  if (prob->run_count >= 1) fprintf(f, "run_count = %d\n", prob->run_count);
+  if (prob->interactor_runs && prob->interactor_runs[0])
+    fprintf(f, "interactor_runs = \"%s\"\n", CARMOR(prob->interactor_runs));
+  if (prob->checker_protocol && prob->checker_protocol[0])
+    fprintf(f, "checker_protocol = \"%s\"\n", CARMOR(prob->checker_protocol));
   if (prob->max_user_run_count > 0)
     fprintf(f, "max_user_run_count = %d\n", prob->max_user_run_count);
   if (prob->disable_ctrl_chars > 0)

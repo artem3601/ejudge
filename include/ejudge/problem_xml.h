@@ -3,7 +3,8 @@
 #ifndef __PROBLEM_XML_H__
 #define __PROBLEM_XML_H__
 
-/* Copyright (C) 2007-2023 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 2007-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify

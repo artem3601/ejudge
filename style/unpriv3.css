@@ -1,3 +1,4 @@
+/* Modified by Artem Mirijanyan. */
 ::selection {background: #328efe; color:#fff;}
 ::-moz-selection {background: #328efe; color:#fff;}
 ::-webkit-selection {background: #328efe; color:#fff;}
@@ -56,6 +57,89 @@ body {
 	background: url("grad_grey_d.jpg") repeat-x #555555;
 }
 
+/* The intermediate authenticator page has no wide contest navigation. */
+body.totp-page {
+	padding: 0;
+}
+
+body.totp-page #main-cont {
+	display: block;
+	min-width: 0;
+	padding: 15px;
+}
+
+body.totp-page #container {
+	min-width: 0;
+	max-width: 1100px;
+	margin: 0 auto;
+}
+
+body.totp-page #l12-col {
+	display: grid;
+	grid-template-columns: 100px minmax(0, 1fr);
+	align-items: center;
+	gap: 15px;
+	height: auto;
+	padding: 15px 20px 15px 10px;
+}
+
+body.totp-page #l12 {
+	position: static;
+	min-width: 0;
+	height: auto;
+	padding: 0;
+}
+
+body.totp-page #l12 .main_phrase {
+	margin: 0 0 25px;
+}
+
+body.totp-page code {
+	overflow-wrap: anywhere;
+}
+
+body.totp-page #footer {
+	width: auto;
+}
+
+body.totp-page .totp-qr {
+	max-width: 100%;
+	height: auto;
+}
+
+body.totp-page .totp-nav {
+	display: flex;
+	align-items: center;
+	gap: 20px;
+	width: auto;
+	margin: 0;
+	padding: 4px 12px;
+}
+
+body.totp-page .totp-logo img {
+	display: block;
+	width: 100px;
+	height: 100px;
+	object-fit: contain;
+}
+
+@media (max-width: 480px) {
+	body.totp-page #l12-col {
+		grid-template-columns: 60px minmax(0, 1fr);
+		gap: 10px;
+		padding: 12px;
+	}
+
+	body.totp-page .totp-logo img {
+		width: 60px;
+		height: 60px;
+	}
+
+	body.totp-page #l12 .main_phrase {
+		margin-bottom: 12px;
+	}
+}
+
 #main-cont {
 	padding: 15px 0;
 	display: inline-block;
@@ -77,6 +161,7 @@ body {
 	background: -o-linear-gradient(top,  rgba(253,253,253,1) 32%,rgba(225,223,223,1) 100%); /* Opera 11.10+ */
 	background: -ms-linear-gradient(top,  rgba(253,253,253,1) 32%,rgba(225,223,223,1) 100%); /* IE10+ */
 	background: linear-gradient(to bottom,  rgba(253,253,253,1) 32%,rgba(225,223,223,1) 100%); /* W3C */
+	background-color: rgb(253,253,253);
 }
 
 div.user_actions, div.contest_actions /* top menu line */{
@@ -523,7 +608,7 @@ div.nProbOk {
 
 table.probNav {
 	width: 100%;
-	margin-top: -39px;
+	margin-top: 0;
 }
 
 #nTopNavSelected div.nProbCurrent {
@@ -876,4 +961,140 @@ div.probEmpty {
 
 .userpic-img-upage {
 	margin: -5px 0 5px -15px;
+}
+#ej-main-submit-tab textarea[data-ejudge-draft],
+#ej-user-submit-tab textarea[data-ejudge-draft],
+div.ej-draft-controls,
+button.ej-transfer-code {
+	max-width: calc(100vw - 120px);
+	box-sizing: border-box;
+}
+
+div.ej-draft-controls,
+button.ej-transfer-code {
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
+button.ej-transfer-code {
+	display: block;
+}
+
+
+/* The first-login team form uses the usual contest header without wide menus. */
+body.team-name-page {
+	text-align: left;
+}
+
+body.team-name-page #l13 {
+	position: relative;
+	width: auto;
+	top: 0;
+	left: 0;
+	padding: 0 20px 20px;
+}
+
+body.team-name-page #main-cont {
+	display: block;
+	min-width: 0;
+}
+
+body.team-name-page #container {
+	min-width: 0;
+	max-width: 1100px;
+	margin: 0 15px;
+}
+
+body.team-name-page #l12-col {
+	height: auto;
+	min-height: 120px;
+}
+
+body.team-name-page #l12 {
+	top: 0;
+	height: auto;
+	padding: 20px 15px;
+	box-sizing: border-box;
+}
+
+body.team-name-page .main_phrase {
+	margin: 0 0 0 125px;
+	overflow-wrap: anywhere;
+}
+
+body.team-name-page #l11 img {
+	width: 100px;
+	height: 100px;
+	object-fit: contain;
+}
+
+body.team-name-page #footer {
+	width: auto;
+}
+
+body.team-name-page #ej-team-name-form input[type="text"] {
+	max-width: 100%;
+	box-sizing: border-box;
+}
+
+@media (max-width: 480px) {
+	body.team-name-page #container {
+		margin: 0 8px;
+	}
+
+	body.team-name-page #l11 {
+		width: 60px;
+		height: 60px;
+	}
+
+	body.team-name-page #l11 img {
+		width: 60px;
+		height: 60px;
+	}
+
+	body.team-name-page .main_phrase {
+		margin-left: 75px;
+	}
+
+	body.team-name-page #l13 {
+		padding: 0 12px 12px;
+	}
+
+	body.team-name-page #ej-team-name-form label {
+		display: block;
+	}
+}
+
+/* Problem tabs follow the status bar and grow naturally when they wrap. */
+#statusLine.with-problem-navigation {
+	margin-bottom: 0;
+}
+
+table.horizontal-problem-navigation {
+	table-layout: fixed;
+	margin: 0;
+}
+
+table.horizontal-problem-navigation #probNavTaskArea,
+table.horizontal-problem-navigation #probNavTaskArea-ins {
+	padding-top: 0;
+}
+
+table.probNav ul.nTopNavList {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	row-gap: 7px;
+	width: 100%;
+	max-width: calc(100vw - 92px);
+	box-sizing: border-box;
+	list-style: none;
+	margin: 0;
+	padding: 6px 0 3px;
+}
+
+table.probNav ul.nTopNavList li {
+	display: block;
+	max-width: 100%;
+	overflow-wrap: anywhere;
 }

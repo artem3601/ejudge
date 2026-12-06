@@ -239,6 +239,11 @@ static struct meta_info_item meta_info_problem_config_section_data[] =
   [META_PROBLEM_CONFIG_SECTION_init_env] = { META_PROBLEM_CONFIG_SECTION_init_env, 'X', XSIZE(struct problem_config_section, init_env), "init_env", XOFFSET(struct problem_config_section, init_env) },
   [META_PROBLEM_CONFIG_SECTION_start_env] = { META_PROBLEM_CONFIG_SECTION_start_env, 'X', XSIZE(struct problem_config_section, start_env), "start_env", XOFFSET(struct problem_config_section, start_env) },
   [META_PROBLEM_CONFIG_SECTION_statement_env] = { META_PROBLEM_CONFIG_SECTION_statement_env, 'X', XSIZE(struct problem_config_section, statement_env), "statement_env", XOFFSET(struct problem_config_section, statement_env) },
+  [META_PROBLEM_CONFIG_SECTION_run_count] = { META_PROBLEM_CONFIG_SECTION_run_count, 'i', XSIZE(struct problem_config_section, run_count), "run_count", XOFFSET(struct problem_config_section, run_count) },
+  [META_PROBLEM_CONFIG_SECTION_interactor_runs] = { META_PROBLEM_CONFIG_SECTION_interactor_runs, 's', XSIZE(struct problem_config_section, interactor_runs), "interactor_runs", XOFFSET(struct problem_config_section, interactor_runs) },
+  [META_PROBLEM_CONFIG_SECTION_checker_protocol] = { META_PROBLEM_CONFIG_SECTION_checker_protocol, 's', XSIZE(struct problem_config_section, checker_protocol), "checker_protocol", XOFFSET(struct problem_config_section, checker_protocol) },
+  [META_PROBLEM_CONFIG_SECTION_checker_args] = { META_PROBLEM_CONFIG_SECTION_checker_args, 'x', XSIZE(struct problem_config_section, checker_args), "checker_args", XOFFSET(struct problem_config_section, checker_args) },
+  [META_PROBLEM_CONFIG_SECTION_interactor_args] = { META_PROBLEM_CONFIG_SECTION_interactor_args, 'x', XSIZE(struct problem_config_section, interactor_args), "interactor_args", XOFFSET(struct problem_config_section, interactor_args) },
 };
 
 int meta_problem_config_section_get_type(int tag)
@@ -649,6 +654,15 @@ void meta_problem_config_section_copy(struct problem_config_section *dst, const 
   dst->init_env = (typeof(dst->init_env)) sarray_copy((char**) src->init_env);
   dst->start_env = (typeof(dst->start_env)) sarray_copy((char**) src->start_env);
   dst->statement_env = (typeof(dst->statement_env)) sarray_copy((char**) src->statement_env);
+  dst->run_count = src->run_count;
+  if (src->interactor_runs) {
+    dst->interactor_runs = strdup(src->interactor_runs);
+  }
+  if (src->checker_protocol) {
+    dst->checker_protocol = strdup(src->checker_protocol);
+  }
+  dst->checker_args = (typeof(dst->checker_args)) sarray_copy((char**) src->checker_args);
+  dst->interactor_args = (typeof(dst->interactor_args)) sarray_copy((char**) src->interactor_args);
 }
 
 void meta_problem_config_section_free(struct problem_config_section *ptr)
@@ -752,6 +766,10 @@ void meta_problem_config_section_free(struct problem_config_section *ptr)
   sarray_free((char**) ptr->init_env);
   sarray_free((char**) ptr->start_env);
   sarray_free((char**) ptr->statement_env);
+  free(ptr->interactor_runs);
+  free(ptr->checker_protocol);
+  sarray_free((char**) ptr->checker_args);
+  sarray_free((char**) ptr->interactor_args);
 }
 
 const struct meta_methods meta_problem_config_section_methods =

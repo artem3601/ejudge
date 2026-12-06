@@ -1,3 +1,12 @@
+<%@include "account_totp_settings.csp"
+%><div class="h2-long"><h2><s:_>Keyboard shortcuts</s:_></h2></div>
+<p><label><input type="checkbox" id="ej-shortcuts" /> <s:_>Enable navigation shortcuts in this browser</s:_></label></p>
+<p><s:_>Alt+Shift+1: information; Alt+Shift+2: problem summary; Alt+Shift+3: submissions.</s:_></p>
+<% if (global->disable_auto_refresh <= 0) { %>
+<div class="h2-long"><h2><s:_>Browser notifications</s:_></h2></div>
+<p><label><input type="checkbox" id="ej-notifications" /> <s:_>Notify about completed testing, jury replies and announcements while this tab is in the background</s:_></label> <span id="ej-notification-status" role="status"></span></p>
+<p><s:_>Uses the existing status refresh interval. Notifications do not contain source code or message text.</s:_></p>
+<% } %>
 <%
     if (cnts->enable_avatar) {
       if (ui && ui->avatar_id && ui->avatar_id[0]) {
@@ -45,6 +54,9 @@
 <tr><td class="b0"><s:_>Old password</s:_>:</td><td class="b0"><s:password name="oldpasswd" value="" size="16" /></td></tr>
 <tr><td class="b0"><s:_>New password</s:_>:</td><td class="b0"><s:password name="newpasswd1" value="" size="16" /></td></tr>
 <tr><td class="b0"><s:_>Retype new password</s:_>:</td><td class="b0"><s:password name="newpasswd2" value="" size="16" /></td></tr>
+<% if (totp_password_enabled) { %>
+<tr><td class="b0"><s:_>Authenticator code</s:_>:</td><td class="b0"><input type="text" name="totp_code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" size="8" required="required" /> <s:_>Use a fresh code; a code already used to sign in cannot be reused.</s:_></td></tr>
+<% } %>
 <tr><td class="b0" colspan="2"><s:submit ac="change-password" label="Change!" /></td></tr>
 </table></s:form>
 <%    }

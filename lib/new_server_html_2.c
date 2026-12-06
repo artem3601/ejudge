@@ -1,6 +1,7 @@
 /* -*- mode: c -*- */
 
 /* Copyright (C) 2006-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify
@@ -1115,6 +1116,16 @@ ns_write_priv_all_runs(
   print_nav_buttons(state, f, 0, sid, self_url, hidden_vars, extra_args,
                     0, 0, 0, 0, 0, 0, 0);
   */
+
+  if (phr->role == USER_ROLE_ADMIN && !u->error_msgs && displayed_mask && phr->config->jplag_jar_path
+      && opcaps_check(phr->caps, OPCAP_DUMP_RUNS) >= 0) {
+    html_start_form(f, 1, phr->self_url, phr->hidden_vars);
+    html_hidden(f, "run_mask_size", "%d", displayed_size);
+    fprintf(f, "<input type=\"hidden\" name=\"run_mask\" value=\"");
+    for (i = 0; i < displayed_size; ++i) fprintf(f, "%s%lx", i ? " " : "", displayed_mask[i]);
+    fprintf(f, "\"/><p><button type=\"submit\" name=\"action\" value=\"%d\">%s</button></p></form>",
+            NEW_SRV_ACTION_JPLAG_PAGE, _("Antiplagiat: analyze displayed submissions"));
+  }
 
   if (phr->role == USER_ROLE_ADMIN &&!u->error_msgs) {
     fprintf(f, "<table border=\"0\"><tr><td>");
@@ -6325,6 +6336,13 @@ ns_get_user_problems_summary(
     }
   }
 
+  unsigned char *submit_blocks = alloca(cs->max_prob + 1);
+  if (serve_get_user_submit_blocks(cs, user_id, submit_blocks, cs->max_prob + 1) < 0) {
+    memset(submit_blocks, 1, cs->max_prob + 1);
+  }
+  for (int prob_id = 1; prob_id <= cs->max_prob; ++prob_id) {
+    if (submit_blocks[prob_id]) pinfo[prob_id].status &= ~PROB_STATUS_SUBMITTABLE;
+  }
   // clear submittable status for problems depending on 'provide_ok', if the source problem is submittable
   for (int prob_id = 1; prob_id <= cs->max_prob; ++prob_id) {
     if (!(cur_prob = cs->probs[prob_id])) continue;

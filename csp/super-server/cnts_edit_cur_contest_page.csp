@@ -11,6 +11,7 @@ static const unsigned char MSG_comment[] = "Comment";
 static const unsigned char MSG_user_contest[] = "Contest to share users with";
 static const unsigned char MSG_default_locale[] = "Default Locale";
 static const unsigned char MSG_personal[] = "The contest is personal";
+static const unsigned char MSG_enable_team_name_setup[] = "Ask for team name and up to three surnames at first login";
 static const unsigned char MSG_closed[] = "Closed for participation";
 static const unsigned char MSG_disable_team_password[] = "Disable separate team password";
 static const unsigned char MSG_force_password_change[] = "Force user password change";
@@ -149,6 +150,7 @@ static const unsigned char * const form_row_attrs[]=
 <% l10n_html_locale_select_3(out_f, "BasicDialo_default_locale", NULL, "default_locale", NULL, -1); %>
             <br/>
             <%@expand EDIT_BOOL_ROW "personal" "Basic" %>
+            <%@expand EDIT_BOOL_ROW "enable_team_name_setup" "Basic" %>
         </fieldset>
     </s:form>
 </div>
@@ -608,6 +610,8 @@ function popupBasicDialog(e, skipField)
     $("#BasicDialo_default_locale").val(document.getElementById("Ori_default_locale").value);
     document.getElementById("BasicDialo_personal").checked = false;
     copyCheckbox("BasicDialo_personal", "Ori_personal");
+    document.getElementById("BasicDialo_enable_team_name_setup").checked = false;
+    copyCheckbox("BasicDialo_enable_team_name_setup", "Ori_enable_team_name_setup");
 
     if (typeof skipField !== 'undefined') {
         var dst = document.getElementById("BasicDialo_" + skipField);
@@ -880,6 +884,7 @@ function np(e)
 %>
     <%@expand ORIG_TEXT_ROW_NO_CLEAR "default_locale" "48" %>
     <%@expand ORIG_BOOL_ROW "personal" %>
+    <%@expand ORIG_BOOL_ROW "enable_team_name_setup" %>
 </table>
     </div>
 

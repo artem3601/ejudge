@@ -1,6 +1,7 @@
 /* -*- mode: c -*- */
 
-/* Copyright (C) 2008-2022 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 2008-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify
@@ -547,3 +548,7 @@ remove_api_key_func(
         void *,
         int user_id,
         const char *token);
+static int get_totp_func(void *, int, struct userlist_totp *);
+static int put_totp_func(void *, int, long long, const struct userlist_totp *);
+static int set_cookie_mfa_func(void *, const struct userlist_cookie *, int);
+static int put_totp_revoke_func(void *, int, long long, const struct userlist_totp *);

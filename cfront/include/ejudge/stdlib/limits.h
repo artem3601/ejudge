@@ -4,7 +4,8 @@
 #ifndef __RCC_LIMITS_H__
 #define __RCC_LIMITS_H__
 
-/* Copyright (C) 2002-2004 Alexander Chernov */
+/* Copyright (C) 2002-2026 Alexander Chernov */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This library is free software; you can redistribute it and/or

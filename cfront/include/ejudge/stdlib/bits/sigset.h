@@ -4,7 +4,8 @@
 #ifndef	__RCC_BITS_SIGSET_H__
 #define __RCC_BITS_SIGSET_H__
 
-/* Copyright (C) 2003 Alexander Chernov <cher@ispras.ru> */
+/* Copyright (C) 2003-2026 Alexander Chernov <cher@ispras.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This library is free software; you can redistribute it and/or

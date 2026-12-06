@@ -2,7 +2,8 @@
 #ifndef __SUPER_SERVE_H__
 #define __SUPER_SERVE_H__
 
-/* Copyright (C) 2004-2025 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 2004-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify
@@ -87,6 +88,7 @@ struct update_state
   unsigned char *log_file;
   unsigned char *status_file;
   unsigned char *pid_file;
+  int update_mode;
 };
 
 struct language_extra

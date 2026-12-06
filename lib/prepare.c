@@ -1,6 +1,7 @@
 /* -*- c -*- */
 
 /* Copyright (C) 2000-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify
@@ -494,6 +495,11 @@ static const struct config_parse_info section_problem_params[] =
   PROBLEM_PARAM(score_multiplier, "d"),
   PROBLEM_PARAM(prev_runs_to_show, "d"),
   PROBLEM_PARAM(max_user_run_count, "d"),
+  PROBLEM_PARAM(run_count, "d"),
+  PROBLEM_PARAM(interactor_runs, "S"),
+  PROBLEM_PARAM(checker_protocol, "S"),
+  PROBLEM_PARAM(checker_args, "x"),
+  PROBLEM_PARAM(interactor_args, "x"),
   PROBLEM_ALIAS(output_only, type, "d"),
   PROBLEM_PARAM(max_vm_size, "E"),
   PROBLEM_PARAM(max_stack_size, "E"),
@@ -1364,6 +1370,7 @@ prepare_problem_init_func(struct generic_section_config *gp)
   p->interactor_time_limit = -1;
   p->interactor_real_time_limit = -1;
   p->max_user_run_count = -1;
+  p->run_count = -1;
   p->checker_max_vm_size = -1LL;
   p->checker_max_stack_size = -1LL;
   p->checker_max_rss_size = -1LL;
@@ -2797,6 +2804,11 @@ prepare_problem(
   prepare_set_prob_value(CNTSPROB_normalization, prob, aprob, g);
   prepare_set_prob_value(CNTSPROB_src_normalization, prob, aprob, g);
   prepare_set_prob_value(CNTSPROB_max_user_run_count, prob, aprob, g);
+  prepare_set_prob_value(CNTSPROB_run_count, prob, aprob, g);
+  prepare_set_prob_value(CNTSPROB_interactor_runs, prob, aprob, g);
+  prepare_set_prob_value(CNTSPROB_checker_protocol, prob, aprob, g);
+  prepare_set_prob_value(CNTSPROB_checker_args, prob, aprob, g);
+  prepare_set_prob_value(CNTSPROB_interactor_args, prob, aprob, g);
   prepare_set_prob_value(CNTSPROB_score_bonus, prob, aprob, g);
   prepare_set_prob_value(CNTSPROB_stand_attr, prob, aprob, g);
   prepare_set_prob_value(CNTSPROB_use_corr, prob, aprob, g);
@@ -6147,6 +6159,27 @@ prepare_set_prob_value(
   INHERIT_BOOLEAN(enable_compilation);
   INHERIT_BOOLEAN(skip_testing);
 
+  case CNTSPROB_checker_args:
+    if (!out->checker_args && abstr) out->checker_args = sarray_copy(abstr->checker_args);
+    break;
+
+  case CNTSPROB_interactor_args:
+    if (!out->interactor_args && abstr) out->interactor_args = sarray_copy(abstr->interactor_args);
+    break;
+
+  case CNTSPROB_run_count:
+    if (out->run_count < 0 && abstr) out->run_count = abstr->run_count;
+    if (out->run_count < 0) out->run_count = 1;
+    break;
+
+  case CNTSPROB_interactor_runs:
+    if (!out->interactor_runs && abstr) xstrdup3(&out->interactor_runs, abstr->interactor_runs);
+    break;
+
+  case CNTSPROB_checker_protocol:
+    if (!out->checker_protocol && abstr) xstrdup3(&out->checker_protocol, abstr->checker_protocol);
+    break;
+
   case CNTSPROB_max_user_run_count:
     if (out->max_user_run_count < 0 && abstr) out->max_user_run_count = abstr->max_user_run_count;
     if (out->max_user_run_count < 0) out->max_user_run_count = 0;
@@ -6825,6 +6858,11 @@ prepare_set_all_prob_values(
     //CNTSPROB_score_multiplier,
     //CNTSPROB_prev_runs_to_show,
     CNTSPROB_max_user_run_count,
+    CNTSPROB_run_count,
+    CNTSPROB_interactor_runs,
+    CNTSPROB_checker_protocol,
+    CNTSPROB_checker_args,
+    CNTSPROB_interactor_args,
     CNTSPROB_advance_to_next,
     CNTSPROB_disable_ctrl_chars,
     CNTSPROB_enable_text_form,

@@ -1,4 +1,5 @@
-/* Copyright (C) 1996-2016 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 1996-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 /* Created: Fri Nov  1 19:01:06 1996 by cher (Alexander Chernov) */
 
 /*

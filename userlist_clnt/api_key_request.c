@@ -1,6 +1,7 @@
 /* -*- mode: c -*- */
 
-/* Copyright (C) 2020-2021 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 2020-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify
@@ -17,15 +18,16 @@
 #include "userlist_clnt/private.h"
 #include "ejudge/userlist.h"
 
-int
-userlist_clnt_api_key_request(
+static int
+api_key_request(
         struct userlist_clnt *clnt,
         int cmd,
         int in_count,
         const struct userlist_api_key *in_api_keys,
         int *p_out_count,
         struct userlist_api_key **p_out_api_keys,
-        struct userlist_contest_info *p_cnts_info)
+        struct userlist_contest_info *p_cnts_info,
+        const struct userlist_pk_totp_authorized *proof)
 {
   int string_pool_size = 1;
   int out_size = sizeof(struct userlist_pk_api_key_data);
@@ -86,6 +88,17 @@ userlist_clnt_api_key_request(
   out_pkt->contest_info_count = (p_cnts_info != NULL);
   out_pkt->string_pool_size = string_pool_size;
 
+  if (proof) {
+    size_t size = sizeof(*proof) + out_size;
+    struct userlist_pk_totp_authorized *wrapped = xcalloc(1, size);
+    *wrapped = *proof;
+    wrapped->request_id = ULS_TOTP_AUTHORIZED;
+    wrapped->packet_size = out_size;
+    memcpy(wrapped->data, out_data, out_size);
+    xfree(out_data);
+    out_data = wrapped;
+    out_size = size;
+  }
   int r = userlist_clnt_send_packet(clnt, out_size, out_data);
   xfree(out_data); out_data = NULL;
   if (r < 0) return r;
@@ -180,4 +193,27 @@ userlist_clnt_api_key_request(
   *p_out_api_keys = out_api_keys;
   xfree(in_data);
   return *p_out_count;
+}
+
+int
+userlist_clnt_api_key_request(struct userlist_clnt *clnt, int cmd, int in_count,
+                              const struct userlist_api_key *in_api_keys,
+                              int *p_out_count, struct userlist_api_key **p_out_api_keys,
+                              struct userlist_contest_info *p_cnts_info)
+{
+  return api_key_request(clnt, cmd, in_count, in_api_keys, p_out_count, p_out_api_keys, p_cnts_info, NULL);
+}
+
+int
+userlist_clnt_create_api_key_authenticated(struct userlist_clnt *clnt,
+                                          const ej_ip_t *ip, int ssl, ej_cookie_t cookie,
+                                          ej_cookie_t client_key, const struct userlist_api_key *params,
+                                          int *p_out_count, struct userlist_api_key **p_out_api_keys)
+{
+  if (!clnt) return -ULS_ERR_NO_CONNECT;
+  if (!ip || !cookie || !params) return -ULS_ERR_NO_PERMS;
+  struct userlist_pk_totp_authorized proof = {
+    .origin_ip = *ip, .ssl = ssl, .cookie = cookie, .client_key = client_key,
+  };
+  return api_key_request(clnt, ULS_CREATE_API_KEY, 1, params, p_out_count, p_out_api_keys, NULL, &proof);
 }

@@ -1,6 +1,7 @@
 /* -*- mode: c -*- */
 
-/* Copyright (C) 2006-2022 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 2006-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify
@@ -55,6 +56,10 @@ static int_iterator_t get_user_id_iterator_func(void *);
 static int get_user_by_login_func(void *, const unsigned char *);
 static void sync_func(void *);
 static void forced_sync_func(void *);
+static int get_totp_func(void *, int, struct userlist_totp *);
+static int put_totp_func(void *, int, long long, const struct userlist_totp *);
+static int set_cookie_mfa_func(void *, const struct userlist_cookie *, int);
+static int put_totp_revoke_func(void *, int, long long, const struct userlist_totp *);
 static unsigned char *get_login_func(void *, int);
 static int new_user_func(void *, const unsigned char *login,
                          const unsigned char *email,
@@ -367,6 +372,10 @@ struct uldb_plugin_iface uldb_plugin_xml =
   get_next_user_id_func,
   new_cookie_2_func,
   get_client_key_func,
+  .get_totp = get_totp_func,
+  .put_totp = put_totp_func,
+  .set_cookie_mfa = set_cookie_mfa_func,
+  .put_totp_revoke = put_totp_revoke_func,
 };
 
 struct uldb_xml_state
@@ -553,22 +562,24 @@ create_func(void *data)
   return 1;
 }
 
-static void
+static int
 flush_database(struct uldb_xml_state *state)
 {
   path_t basedir, tempname;
   FILE *f = 0;
   int fd = -1;
+  int temp_created = 0;
 
-  if (!state->dirty) return;
+  if (!state->dirty) return 0;
 
   os_rDirName(state->db_path, basedir, sizeof(basedir));
   snprintf(tempname, sizeof(tempname), "%s/%u", basedir, random_u32());
 
-  if ((fd = open(tempname, O_CREAT | O_WRONLY | O_TRUNC, 0600)) < 0) {
+  if ((fd = open(tempname, O_CREAT | O_EXCL | O_NOFOLLOW | O_WRONLY, 0600)) < 0) {
     err("bdflush: fopen for `%s' failed: %s", tempname, os_ErrorMsg());
     goto failed;
   }
+  temp_created = 1;
   if (!(f = fdopen(fd, "w"))) {
     err("bdflush: fdopen for `%s' failed: %s", tempname, os_ErrorMsg());
     goto failed;
@@ -578,6 +589,10 @@ flush_database(struct uldb_xml_state *state)
   userlist_unparse(state->userlist, f);
   if (ferror(f)) {
     err("bdflush: write failed: %s", os_ErrorMsg());
+    goto failed;
+  }
+  if (fflush(f) < 0 || fsync(fileno(f)) < 0) {
+    err("bdflush: sync failed: %s", os_ErrorMsg());
     goto failed;
   }
   if (fclose(f) < 0) {
@@ -591,18 +606,92 @@ flush_database(struct uldb_xml_state *state)
     err("bdflush: rename() failed: %s", os_ErrorMsg());
     goto failed;
   }
+  if ((fd = open(basedir, O_RDONLY | O_DIRECTORY | O_CLOEXEC)) < 0 || fsync(fd) < 0) {
+    err("bdflush: directory sync failed: %s", os_ErrorMsg());
+    goto failed;
+  }
+  close(fd); fd = -1;
 
   state->last_flush_time = time(0);
   state->flush_interval = DEFAULT_FLUSH_INTERVAL;
   state->dirty = 0;
-  return;
+  return 0;
 
  failed:
   if (f) fclose(f);
   if (fd >= 0) close(fd);
-  unlink(tempname);
+  if (temp_created) unlink(tempname);
   state->last_flush_time = time(0);
   state->flush_interval = 10; // retry in 10 secs
+  return -1;
+}
+
+static int
+get_totp_func(void *data, int user_id, struct userlist_totp *p)
+{
+  struct uldb_xml_state *state = data;
+  if (!p || user_id <= 0 || user_id >= state->userlist->user_map_size
+      || !state->userlist->user_map[user_id]) return -1;
+  const struct userlist_totp *value = userlist_get_totp(state->userlist->user_map[user_id]);
+  memset(p, 0, sizeof(*p));
+  if (value) *p = *value;
+  if (!p->revision) p->last_step = -1;
+  return p->revision ? 1 : 0;
+}
+
+static int
+put_totp_func(void *data, int user_id, long long revision, const struct userlist_totp *p)
+{
+  struct uldb_xml_state *state = data;
+  unsigned char text[256];
+  if (!p || revision < 0 || p->revision <= revision || p->revision - revision != 1
+      || userlist_unparse_totp(p, text, sizeof(text)) < 0
+      || user_id <= 0 || user_id >= state->userlist->user_map_size
+      || !state->userlist->user_map[user_id]) return -1;
+  struct userlist_user *user = state->userlist->user_map[user_id];
+  const struct userlist_totp *value = userlist_get_totp(user);
+  struct userlist_totp saved = {};
+  if (value) saved = *value;
+  if (saved.revision != revision) return 0;
+  userlist_set_totp(user, p);
+  state->dirty = 1;
+  if (flush_database(state) < 0) {
+    userlist_set_totp(user, &saved);
+    return -1;
+  }
+  return 1;
+}
+
+static int
+set_cookie_mfa_func(void *data, const struct userlist_cookie *cookie, int level)
+{
+  struct uldb_xml_state *state = data;
+  const struct userlist_cookie *found = NULL;
+  if (!cookie || level < 0 || level > 1
+      || get_cookie_func(data, cookie->cookie, cookie->client_key, &found) < 0
+      || found != cookie) return -1;
+  struct userlist_cookie *p = (struct userlist_cookie *) found;
+  int saved = p->mfa_level;
+  p->mfa_level = level;
+  state->dirty = 1;
+  if (flush_database(state) < 0) {
+    p->mfa_level = saved;
+    return -1;
+  }
+  return 0;
+}
+
+static int
+put_totp_revoke_func(void *data, int user_id, long long revision, const struct userlist_totp *p)
+{
+  struct userlist_totp current;
+  unsigned char text[256];
+  if (!p || revision < 0 || p->revision <= revision || p->revision - revision != 1
+      || userlist_unparse_totp(p, text, sizeof(text)) < 0
+      || get_totp_func(data, user_id, &current) < 0) return -1;
+  if (current.revision != revision) return 0;
+  if (remove_user_cookies_func(data, user_id) < 0) return -1;
+  return put_totp_func(data, user_id, revision, p);
 }
 
 static int

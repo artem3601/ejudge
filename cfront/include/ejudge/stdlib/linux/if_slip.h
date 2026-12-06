@@ -1,6 +1,7 @@
 /* -*- c -*- */
 /* $Id$ */
-/* Copyright (C) 2004 Alexander Chernov */
+/* Copyright (C) 2004-2026 Alexander Chernov */
+/* Modified by Artem Mirijanyan. */
 
 /* This file is derived from `linux/if_slip.h' of the Linux Kernel.
    The original copyright follows. */

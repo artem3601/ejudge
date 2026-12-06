@@ -1,5 +1,6 @@
 #! /bin/bash
 # Copyright (c) 2021-2026 Alexander Chernov <cher@ejudge.ru>
+# Modified by Artem Mirijanyan.
 
 # assume that we have single argument
 # EJUDGE_JAVA_FLAGS may be used to pass additional flags

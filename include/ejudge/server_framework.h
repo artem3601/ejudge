@@ -3,7 +3,8 @@
 #ifndef __SERVER_FRAMEWORK_H__
 #define __SERVER_FRAMEWORK_H__
 
-/* Copyright (C) 2006-2024 Alexander Chernov <cher@ejudge.ru> */
+/* Copyright (C) 2006-2026 Alexander Chernov <cher@ejudge.ru> */
+/* Modified by Artem Mirijanyan. */
 
 /*
  * This program is free software; you can redistribute it and/or modify
@@ -236,6 +237,7 @@ int  nsf_prepare(struct server_framework_state *state);
 void nsf_cleanup(struct server_framework_state *state);
 
 void nsf_main_loop(struct server_framework_state *state);
+void nsf_invalidate_client_auth(struct server_framework_state *state, int user_id);
 
 void nsf_enqueue_reply(struct server_framework_state *state,
                        struct client_state *p, ej_size_t len, void const *msg);

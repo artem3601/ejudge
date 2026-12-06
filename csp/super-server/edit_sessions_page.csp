@@ -53,6 +53,7 @@
 %>
         <s:form>
             <s:hidden name="other_session_id" value="ss->sid" />
+            <s:hidden name="other_client_key" value="ss->client_key" />
             <s:submit ac="clear-session" label="Clear session"/>
         </s:form>
 <%
